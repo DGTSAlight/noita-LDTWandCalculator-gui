@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>跃迁法术收集计算器 v0.2.3 · Noita</title>
+<title>跃迁法术收集计算器 v0.2.4 · Noita</title>
 <style>
 /* 跃迁法术收集计算器 —— 样式（黑底 + 荧光紫/绿点缀，贴近 Noita 观感） */
 /* 与旧版跃迁计算器（v0.7）保持一致的主题变量 */
@@ -256,6 +256,23 @@ button.primary:active { transform: translateY(1px); }
 .row.opt .chip { opacity: .82; }
 .chain-note { font-size: 11.5px; color: var(--accent2); margin-left: 4px; }
 .warn-note { color: var(--gold); }
+.chain-example { flex-basis: 100%; font-size: 12px; line-height: 1.65; color: var(--dim); }
+.chain-example summary { color: var(--accent2); cursor: pointer; }
+.chain-example p { margin: 5px 0; }
+.sol > .chain-example { margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--line); }
+.chain-order { display:flex; flex-wrap:wrap; gap:4px; margin:8px 0; }
+.chain-order .slot { display:grid; justify-items:center; gap:2px; padding:3px; width:40px; color:var(--dim);
+  font:11px/1.1 monospace; border:1px solid var(--line); border-radius:5px; background:#161328; touch-action:manipulation; }
+.chain-order .slot:hover, .chain-order .slot:focus-visible { border-color:var(--gold); }
+.slot img { width:32px; height:32px; image-rendering:pixelated; object-fit:contain; }
+.slot-tip { position:fixed; z-index:1200; pointer-events:none; background:#171425; border:1px solid var(--gold);
+  padding:5px 9px; border-radius:5px; color:var(--txt); font-size:13px; box-shadow:0 3px 12px #0008; }
+.gold-chip.plan-chip b { color:var(--gold); }
+.slot:has(.slot-spent) { position:relative; }
+.slot-spent { position:absolute; top:0; right:0; background:#431933; color:#ffe2ae; padding:2px; border-radius:3px; }
+.budget-line { display:grid; align-items:center; grid-template-columns:26px 1fr auto; gap:7px;
+  padding:5px 0; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+.budget-line img { width:26px; height:26px; image-rendering:pixelated; }
 
 .chip {
   display: inline-flex; align-items: center; gap: 5px;
@@ -438,7 +455,7 @@ button.primary:active { transform: translateY(1px); }
     <span class="logo">◈</span>
     <div>
       <h1>跃迁法术收集计算器</h1>
-      <p class="sub">勾选你已有的法术，算出还差什么 · v0.2.3</p>
+      <p class="sub">勾选你已有的法术，算出还差什么 · v0.2.4</p>
     </div>
   </div>
   <nav class="tabs" role="tablist">
@@ -457,8 +474,8 @@ button.primary:active { transform: translateY(1px); }
       <button class="link" id="clearOwned">清空</button>
       <button class="link panel-close" id="panelClose" title="收起面板">✕</button>
     </div>
-    <input class="search" id="spellSearch" placeholder="搜索法术名 / ID…">
-    <p class="hint">勾选＝拥有；数量留空按 1 计。常备法术默认视为已有，但仍会显示需要几个。</p>
+    <input class="search" id="spellSearch" placeholder="搜索法术名 / 别名 / ID…">
+    <p class="hint">勾选后留空按 1 张。</p>
     <div class="spell-groups" id="spellGroups"></div>
   </aside>
 
@@ -490,7 +507,7 @@ button.primary:active { transform: translateY(1px); }
         </span>
       </label>
       <label class="field">
-        <span>同种法术最多收集</span>
+        <span>同种法术最多收集（Dn 除外）</span>
         <input type="number" id="maxPerSpell" value="3" min="1" step="1">
       </label>
       <label class="chk" title="取消勾选后，校准器 / 零时 / 载荷等可选组件不计入收集难度"><input type="checkbox" id="countOptional" checked> 难度计入可选组件</label>
@@ -514,13 +531,13 @@ button.primary:active { transform: translateY(1px); }
     <!-- 各页专属参数 -->
     <div class="page-params" id="pp-tentacle">
       <label class="field"><span>最大上/下飞数</span><input type="number" id="ttMaxUpDown" value="100" min="0"></label>
-      <label class="field" title="按法术个数计：同种 n 个就占 n 个名额"><span>最大速度修正数（含重复）</span><input type="number" id="ttMaxMods" value="5" min="0" max="10"></label>
+      <label class="field" title="按法术个数计：同种 n 个就占 n 个名额"><span>最大速度修正数（含重复）</span><input type="number" id="ttMaxMods" value="4" min="0" max="10"></label>
       <label class="field" id="ttStaffField" title="校准器会规避法杖的隐藏速度倍率，因此两者至多用一个"><span id="ttStaffLabel">法杖速度倍率</span>
         <select id="ttStaff">
           <option value="1">一般法杖 1.0（26 格）</option>
           <option value="1.25">迅捷之杖 1.25（19 格）</option>
           <option value="1.5">多重之杖 1.5（26 格）</option>
-          <option value="any" selected>三种都搜</option>
+          <option value="any" selected>自动选杖</option>
         </select>
       </label>
       <label class="field"><span>载荷</span>
@@ -530,8 +547,10 @@ button.primary:active { transform: translateY(1px); }
         </select>
       </label>
       <label class="chk" title="用失效触发投射物 + 瞄准修正间接校准触手（可选，手动瞄准也能打）；启用后法杖倍率不参与计算"><input type="checkbox" id="ttCalibrator" checked> 带校准器（可选）</label>
-      <label class="chk" title="默认只搜一条复制链"><input type="checkbox" id="ttMultiChain"> 启用多复制链</label>
-      <label class="chk"><input type="checkbox" id="ttWrap"> 回绕</label>
+      <label class="chk" title="同时搜索单链和双链。黑洞校准器搭配内在施法和抓取时，可展开双链整杖槽序。"><input type="checkbox" id="ttMultiChain"> 启用多复制链</label>
+      <label class="chk" title="独立搜索 32、33、36、37、45、46、61 份上飞。需带校准器、内在施法和抓取，且关闭整链翻倍。61 份用刷新环。"><input type="checkbox" id="ttTemplates" checked> 固定复制模板</label>
+      <label class="chk" title="按实际初抽判断。需要防止余抽重复施放时才加入 D2，保留主动翻倍。"><input type="checkbox" id="ttStop"> 防止重复施放</label>
+      <label class="chk" title="只搜索整条复制链回绕翻倍的方案。"><input type="checkbox" id="ttWrap"> 整链回绕 ×2</label>
     </div>
 
     <div class="page-params" id="pp-blackflash" hidden>
@@ -540,11 +559,11 @@ button.primary:active { transform: translateY(1px); }
           <option value="1">一般法杖 1.0（26 格）</option>
           <option value="1.25">迅捷之杖 1.25（19 格）</option>
           <option value="1.5">多重之杖 1.5（26 格）</option>
-          <option value="any" selected>三种都搜</option>
+          <option value="any" selected>自动选杖</option>
         </select>
       </label>
-      <label class="field"><span>最大修正数</span><input type="number" id="bfMaxCorr" value="8" min="0" max="14"></label>
-      <label class="field" title="按法术个数计：同种 n 个就占 n 个名额"><span>最大速度修正数（含重复）</span><input type="number" id="bfMaxSpeed" value="5" min="0" max="10"></label>
+      <label class="field" title="整杖速度和时间修正的实卡总数，含粘液球。共用同一张只计一次。"><span>最大修正数</span><input type="number" id="bfMaxCorr" value="6" min="0" max="14"></label>
+      <label class="field" title="整杖速度修正的实卡总数，含粘液球和重复卡。"><span>最大速度修正数（含重复）</span><input type="number" id="bfMaxSpeed" value="4" min="0" max="10"></label>
       <label class="field"><span>载荷</span>
         <select id="bfPayload">
           <option value="grab" selected>抓取魔弹 + 内在施法</option>
@@ -552,6 +571,7 @@ button.primary:active { transform: translateY(1px); }
           <option value="swap">交换者 + 鹿诱饵 + 伤害修正</option>
         </select>
       </label>
+      <label class="field"><span>黑闪模板</span><select id="bfClassic"><option value="mix">常规与模板</option><option value="only">仅模板（UBK 与衍生）</option><option value="off">仅常规</option></select></label>
       <label class="chk" title="黑洞必须飞出加载区（≥ 2048 px）才能让闪电弹不撞墙"><input type="checkbox" id="bfBhFar" checked> 黑洞远离加载区（≥2048 px）</label>
       <label class="chk" title="闪电弹存在时间过长会因重力严重下垂。开启后只保留时间修正 ≤ +75f 的配置（最多一个蓝表）"><input type="checkbox" id="bfLimitSag" checked> 限制闪电弹下垂（时间修正 ≤ +75f）</label>
     </div>
@@ -565,8 +585,9 @@ button.primary:active { transform: translateY(1px); }
           <option value="swap">交换者 + 鹿诱饵 + 伤害修正</option>
         </select>
       </label>
+      <label class="field"><span>法杖初抽 / 容量</span><select id="phStaff"><option value="any">自动选杖</option></select></label>
       <label class="chk" title="校准器只是瞄准辅助，可以手动瞄准省掉"><input type="checkbox" id="phCalibrator" checked> 带校准器（可选）</label>
-      <label class="chk" title="默认只搜一条复制链"><input type="checkbox" id="phMultiChain"> 启用多复制链</label>
+      <label class="chk" title="同时搜索单链和双链。双链需额外核对抽数和禁抽摆法。"><input type="checkbox" id="phMultiChain"> 启用多复制链</label>
       <label class="chk"><input type="checkbox" id="phWrap"> 回绕</label>
     </div>
 
@@ -594,7 +615,7 @@ button.primary:active { transform: translateY(1px); }
 
 <footer class="foot">
   <div class="foot-main">
-    <span>数据来源：中文 Noita Wiki（法术等级和生成概率）。相对难度（S值）≈ 预计时间代价：把每个缺失法术指派到最有利的刷点，同一刷点内用 3-范数聚合轮数，再乘单轮时间代价并加上跨平行世界成本，越小越容易凑齐。</span>
+    <span>数据来源：中文 Noita Wiki（法术等级和生成概率）。S 值表示同页配方的相对收集难度，越小越容易凑齐。点击“主要刷点”查看各区所缺法术和分数。</span>
     <span>本工具为社区辅助工具，非官方。</span>
   </div>
   <div class="foot-credit">
@@ -602,7 +623,7 @@ button.primary:active { transform: translateY(1px); }
     <span id="pageCredit" hidden></span>
   </div>
   <div class="foot-actions">
-    <a class="foot-btn" id="dl-offline-link" href="./" download="跃迁法术收集计算器GUI_v0.2.3.html">下载本地版</a>
+    <a class="foot-btn" id="dl-offline-link" href="./" download="跃迁法术收集计算器GUI_v0.2.4.html">下载本地版</a>
     <a class="foot-btn github" href="https://github.com/DGTSAlight/noita-LDTWandCalculator-gui" target="_blank" rel="noopener noreferrer">★ Star on GitHub</a>
     <span class="foot-note">本工具为AI辅助生成，请注意鉴别内容真实性</span>
   </div>
@@ -624,30 +645,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "5",
    "price": "60",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
+    "0": -1,
+    "1": -1,
     "2": 0.3,
     "3": 0.5,
     "4": 0.4,
-    "5": -1.0,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "5": -1,
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
+    "0": 0,
+    "1": 0,
     "2": 0.22,
     "3": 0.38,
     "4": 0.28,
-    "5": 0.0,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "轻巧魔弹",
@@ -665,6 +686,11 @@ button.primary:active { transform: translateY(1px); }
    "roles": [
     "speed",
     "damage"
+   ],
+   "aliases": [
+    "轻盈一击",
+    "蓝拳",
+    "轻巧魔弹"
    ]
   },
   {
@@ -680,30 +706,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "3",
    "price": "100",
    "tiers_raw": {
-    "0": -1.0,
-    "1": 1.0,
+    "0": -1,
+    "1": 1,
     "2": 0.5,
     "3": 0.5,
-    "4": -1.0,
-    "5": -1.0,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "4": -1,
+    "5": -1,
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
+    "0": 0,
     "1": 1.19,
     "2": 0.36,
     "3": 0.38,
-    "4": 0.0,
-    "5": 0.0,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "加速",
@@ -715,6 +741,10 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "speed"
+   ],
+   "aliases": [
+    "加速",
+    "⏩"
    ]
   },
   {
@@ -730,30 +760,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "20",
    "price": "190",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
+    "0": -1,
+    "1": -1,
     "2": 0.5,
     "3": 0.4,
-    "4": 1.0,
-    "5": -1.0,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "4": 1,
+    "5": -1,
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
+    "0": 0,
+    "1": 0,
     "2": 0.36,
     "3": 0.31,
     "4": 0.7,
-    "5": 0.0,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "加速魔弹",
@@ -767,6 +797,10 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "speed"
+   ],
+   "aliases": [
+    "逐渐加速",
+    "加速魔弹"
    ]
   },
   {
@@ -782,30 +816,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "10",
    "price": "80",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
+    "0": -1,
+    "1": -1,
     "2": 0.4,
     "3": 0.1,
     "4": 0.7,
-    "5": -1.0,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "5": -1,
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
+    "0": 0,
+    "1": 0,
     "2": 0.29,
     "3": 0.08,
     "4": 0.49,
-    "5": 0.0,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "减速魔弹",
@@ -819,6 +853,11 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "speed"
+   ],
+   "aliases": [
+    "逐渐减速",
+    "⏪",
+    "减速魔弹"
    ]
   },
   {
@@ -834,30 +873,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "30",
    "price": "120",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": 1.0,
-    "3": 1.0,
+    "0": -1,
+    "1": -1,
+    "2": 1,
+    "3": 1,
     "4": 0.8,
-    "5": -1.0,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "5": -1,
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
+    "0": 0,
+    "1": 0,
     "2": 0.73,
     "3": 0.77,
     "4": 0.56,
-    "5": 0.0,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "易爆的投射物",
@@ -873,6 +912,10 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "speed"
+   ],
+   "aliases": [
+    "易爆",
+    "易爆的投射物"
    ]
   },
   {
@@ -888,30 +931,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "7",
    "price": "150",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
+    "0": -1,
+    "1": -1,
     "2": 0.4,
     "3": 0.4,
     "4": 0.5,
-    "5": -1.0,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "5": -1,
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
+    "0": 0,
+    "1": 0,
     "2": 0.29,
     "3": 0.31,
     "4": 0.35,
-    "5": 0.0,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "沉重一击",
@@ -926,6 +969,9 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "speed"
+   ],
+   "aliases": [
+    "沉重一击"
    ]
   },
   {
@@ -941,30 +987,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "0",
    "price": "0",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
+    "0": -1,
+    "1": -1,
+    "2": -1,
     "3": 0.4,
     "4": 0.3,
     "5": 0.1,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
     "3": 0.31,
     "4": 0.21,
     "5": 0.08,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "闪灭",
@@ -977,6 +1023,11 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "speed"
+   ],
+   "aliases": [
+    "闪灭",
+    "哑火",
+    "短路"
    ]
   },
   {
@@ -992,30 +1043,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "2",
    "price": "170",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
+    "0": -1,
+    "1": -1,
     "2": 0.2,
     "3": 0.3,
     "4": 0.6,
     "5": 0.1,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
+    "0": 0,
+    "1": 0,
     "2": 0.15,
     "3": 0.23,
     "4": 0.42,
     "5": 0.08,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "相位弧度",
@@ -1030,6 +1081,10 @@ button.primary:active { transform: translateY(1px); }
    "roles": [
     "speed",
     "copy"
+   ],
+   "aliases": [
+    "相位",
+    "相位弧度"
    ]
   },
   {
@@ -1045,30 +1100,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "0",
    "price": "10",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
+    "0": -1,
+    "1": -1,
     "2": 0.4,
-    "3": -1.0,
+    "3": -1,
     "4": 0.55,
-    "5": -1.0,
+    "5": -1,
     "6": 0.4,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
+    "0": 0,
+    "1": 0,
     "2": 0.29,
-    "3": 0.0,
+    "3": 0,
     "4": 0.38,
-    "5": 0.0,
+    "5": 0,
     "6": 0.49,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "蛇行",
@@ -1080,6 +1135,14 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "speed"
+   ],
+   "aliases": [
+    "蛇形路径",
+    "🐍",
+    "〰️",
+    "蛇形",
+    "蛇行",
+    "蛇形轨迹"
    ]
   },
   {
@@ -1095,30 +1158,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "0",
    "price": "10",
    "tiers_raw": {
-    "0": -1.0,
+    "0": -1,
     "1": 0.4,
-    "2": -1.0,
+    "2": -1,
     "3": 0.55,
-    "4": -1.0,
+    "4": -1,
     "5": 0.4,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
+    "0": 0,
     "1": 0.48,
-    "2": 0.0,
+    "2": 0,
     "3": 0.42,
-    "4": 0.0,
+    "4": 0,
     "5": 0.32,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "混乱之路",
@@ -1130,6 +1193,12 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "speed"
+   ],
+   "aliases": [
+    "混沌路径",
+    "〽️",
+    "混乱之路",
+    "混沌轨迹"
    ]
   },
   {
@@ -1145,29 +1214,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "40",
    "price": "250",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
+    "0": -1,
+    "1": -1,
+    "2": -1,
     "3": 0.5,
     "4": 0.5,
     "5": 0.5,
     "6": 0.75,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
+    "7": -1,
+    "8": -1,
+    "9": -1,
     "10": 0.1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
     "3": 0.38,
     "4": 0.35,
     "5": 0.4,
     "6": 0.91,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 0.17
    },
    "fields": {
@@ -1181,6 +1250,10 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "time"
+   ],
+   "aliases": [
+    "延长存在时间",
+    "蓝表"
    ]
   },
   {
@@ -1196,29 +1269,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "10",
    "price": "90",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
+    "0": -1,
+    "1": -1,
+    "2": -1,
     "3": 0.5,
     "4": 0.5,
     "5": 0.75,
     "6": 0.5,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
+    "7": -1,
+    "8": -1,
+    "9": -1,
     "10": 0.1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
     "3": 0.38,
     "4": 0.35,
     "5": 0.6,
     "6": 0.61,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 0.17
    },
    "fields": {
@@ -1232,6 +1305,10 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "time"
+   ],
+   "aliases": [
+    "缩减存在时间",
+    "红表"
    ]
   },
   {
@@ -1247,29 +1324,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "",
    "price": "50",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
+    "0": -1,
+    "1": -1,
+    "2": -1,
     "3": 0.3,
     "4": 0.3,
     "5": 0.6,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
     "10": 0.3
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
     "3": 0.23,
     "4": 0.21,
     "5": 0.48,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 0.5
    },
    "fields": {
@@ -1285,6 +1362,12 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "time"
+   ],
+   "aliases": [
+    "无害化",
+    "无伤",
+    "伤害移除",
+    "归零魔弹"
    ]
   },
   {
@@ -1300,30 +1383,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "0",
    "price": "20",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
+    "0": -1,
+    "1": -1,
     "2": 0.3,
-    "3": -1.0,
+    "3": -1,
     "4": 0.45,
-    "5": -1.0,
+    "5": -1,
     "6": 0.3,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
+    "0": 0,
+    "1": 0,
     "2": 0.22,
-    "3": 0.0,
+    "3": 0,
     "4": 0.31,
-    "5": 0.0,
+    "5": 0,
     "6": 0.37,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "向上飞行",
@@ -1336,6 +1419,11 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "copy"
+   ],
+   "aliases": [
+    "延时上冲",
+    "向上飞行",
+    "上飞"
    ]
   },
   {
@@ -1351,30 +1439,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "0",
    "price": "30",
    "tiers_raw": {
-    "0": -1.0,
+    "0": -1,
     "1": 0.3,
-    "2": -1.0,
+    "2": -1,
     "3": 0.45,
-    "4": -1.0,
+    "4": -1,
     "5": 0.3,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
+    "0": 0,
     "1": 0.36,
-    "2": 0.0,
+    "2": 0,
     "3": 0.35,
-    "4": 0.0,
+    "4": 0,
     "5": 0.24,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "向下飞行",
@@ -1387,6 +1475,11 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "copy"
+   ],
+   "aliases": [
+    "延时下坠",
+    "向下飞行",
+    "下飞"
    ]
   },
   {
@@ -1402,30 +1495,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "20",
    "price": "250",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
+    "0": -1,
+    "1": -1,
+    "2": -1,
     "3": 0.6,
     "4": 0.8,
     "5": 0.6,
     "6": 0.7,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
     "3": 0.46,
     "4": 0.56,
     "5": 0.48,
     "6": 0.85,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "带有定时的触手",
@@ -1447,6 +1540,12 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "carrier"
+   ],
+   "aliases": [
+    "定时触手",
+    "带有定时的触手",
+    "定时触发触手",
+    "召唤定时触手"
    ]
   },
   {
@@ -1463,29 +1562,29 @@ button.primary:active { transform: translateY(1px); }
    "price": "200",
    "tiers_raw": {
     "0": 0.8,
-    "1": -1.0,
+    "1": -1,
     "2": 0.8,
-    "3": -1.0,
+    "3": -1,
     "4": 0.8,
     "5": 0.8,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
     "0": 1.8,
-    "1": 0.0,
+    "1": 0,
     "2": 0.58,
-    "3": 0.0,
+    "3": 0,
     "4": 0.56,
     "5": 0.64,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "爆炸半径": "1",
@@ -1504,6 +1603,10 @@ button.primary:active { transform: translateY(1px); }
    "roles": [
     "carrier",
     "calibrator"
+   ],
+   "aliases": [
+    "黑洞",
+    "⚫"
    ]
   },
   {
@@ -1519,30 +1622,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "200",
    "price": "220",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
+    "0": -1,
+    "1": -1,
     "2": 0.5,
-    "3": -1.0,
+    "3": -1,
     "4": 0.5,
     "5": 0.5,
     "6": 0.5,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
+    "0": 0,
+    "1": 0,
     "2": 0.36,
-    "3": 0.0,
+    "3": 0,
     "4": 0.35,
     "5": 0.4,
     "6": 0.61,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "带有死亡触发的黑洞",
@@ -1569,6 +1672,13 @@ button.primary:active { transform: translateY(1px); }
    "roles": [
     "carrier",
     "calibrator"
+   ],
+   "aliases": [
+    "失效触发黑洞",
+    "失效黑洞",
+    "带有死亡触发的黑洞",
+    "定时黑洞",
+    "死亡触发黑洞"
    ]
   },
   {
@@ -1584,30 +1694,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "",
    "price": "250",
    "tiers_raw": {
-    "0": -1.0,
-    "1": 1.0,
+    "0": -1,
+    "1": 1,
     "2": 0.9,
-    "3": -1.0,
-    "4": -1.0,
+    "3": -1,
+    "4": -1,
     "5": 0.7,
-    "6": 1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "6": 1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
+    "0": 0,
     "1": 1.19,
     "2": 0.65,
-    "3": 0.0,
-    "4": 0.0,
+    "3": 0,
+    "4": 0,
     "5": 0.56,
     "6": 1.22,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "雷电伤害": "25",
@@ -1623,6 +1733,11 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "carrier"
+   ],
+   "aliases": [
+    "闪电",
+    "闪电弹",
+    "雷电"
    ]
   },
   {
@@ -1638,30 +1753,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "50",
    "price": "200",
    "tiers_raw": {
-    "0": -1.0,
+    "0": -1,
     "1": 0.5,
     "2": 0.5,
     "3": 0.5,
     "4": 0.5,
-    "5": 1.0,
-    "6": 1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "5": 1,
+    "6": 1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
+    "0": 0,
     "1": 0.59,
     "2": 0.36,
     "3": 0.38,
     "4": 0.35,
     "5": 0.8,
     "6": 1.22,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "带有定时的能量球",
@@ -1687,6 +1802,10 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "carrier"
+   ],
+   "aliases": [
+    "定时能量球",
+    "带有定时的能量球"
    ]
   },
   {
@@ -1702,29 +1821,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "100",
    "price": "260",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
+    "0": -1,
+    "1": -1,
     "2": 0.1,
     "3": 0.2,
     "4": 0.3,
     "5": 0.4,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
     "10": 0.2
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
+    "0": 0,
+    "1": 0,
     "2": 0.07,
     "3": 0.15,
     "4": 0.21,
     "5": 0.32,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 0.33
    },
    "fields": {
@@ -1738,6 +1857,10 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "limit"
+   ],
+   "aliases": [
+    "混沌拉帕",
+    "混乱拉帕"
    ]
   },
   {
@@ -1753,29 +1876,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "150",
    "price": "300",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
+    "0": -1,
+    "1": -1,
+    "2": -1,
     "3": 0.1,
-    "4": -1.0,
+    "4": -1,
     "5": 0.4,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
     "10": 0.1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
     "3": 0.08,
-    "4": 0.0,
+    "4": 0,
     "5": 0.32,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 0.17
    },
    "fields": {
@@ -1790,6 +1913,12 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "limit"
+   ],
+   "aliases": [
+    "轨迹拉帕",
+    "拉帕轨迹",
+    "复制轨迹",
+    "轨迹复制"
    ]
   },
   {
@@ -1805,30 +1934,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "5",
    "price": "180",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
+    "0": -1,
+    "1": -1,
     "2": 0.3,
     "3": 0.3,
     "4": 0.5,
     "5": 0.4,
     "6": 0.3,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
+    "0": 0,
+    "1": 0,
     "2": 0.22,
     "3": 0.23,
     "4": 0.35,
     "5": 0.32,
     "6": 0.37,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "投射物能量盾",
@@ -1841,6 +1970,11 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "limit"
+   ],
+   "aliases": [
+    "投射物能量盾",
+    "投射物盾",
+    "盾修正"
    ]
   },
   {
@@ -1859,27 +1993,27 @@ button.primary:active { transform: translateY(1px); }
     "0": 0.4,
     "1": 0.6,
     "2": 0.6,
-    "3": -1.0,
+    "3": -1,
     "4": 0.7,
     "5": 0.4,
     "6": 0.4,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
     "0": 0.9,
     "1": 0.71,
     "2": 0.44,
-    "3": 0.0,
+    "3": 0,
     "4": 0.49,
     "5": 0.32,
     "6": 0.49,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "爆炸半径": "2",
@@ -1896,6 +2030,13 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "payload"
+   ],
+   "aliases": [
+    "抓取魔弹",
+    "抓取",
+    "抓取弹",
+    "“归家”传送魔弹",
+    "归家"
    ]
   },
   {
@@ -1911,29 +2052,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "10",
    "price": "70",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
+    "0": -1,
+    "1": -1,
     "2": 0.2,
-    "3": -1.0,
+    "3": -1,
     "4": 0.2,
     "5": 0.4,
     "6": 0.4,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
+    "7": -1,
+    "8": -1,
+    "9": -1,
     "10": 0.2
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
+    "0": 0,
+    "1": 0,
     "2": 0.15,
-    "3": 0.0,
+    "3": 0,
     "4": 0.14,
     "5": 0.32,
     "6": 0.49,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 0.33
    },
    "fields": {
@@ -1946,6 +2087,12 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "payload"
+   ],
+   "aliases": [
+    "内在施法",
+    "内射",
+    "随心法术",
+    "内在"
    ]
   },
   {
@@ -1964,27 +2111,27 @@ button.primary:active { transform: translateY(1px); }
     "0": 0.05,
     "1": 0.05,
     "2": 0.1,
-    "3": -1.0,
+    "3": -1,
     "4": 0.4,
     "5": 0.4,
     "6": 0.1,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
     "0": 0.11,
     "1": 0.06,
     "2": 0.07,
-    "3": 0.0,
+    "3": 0,
     "4": 0.28,
     "5": 0.32,
     "6": 0.12,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "爆炸半径": "2",
@@ -2000,6 +2147,13 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "payload"
+   ],
+   "aliases": [
+    "移形换位",
+    "交换者",
+    "交换魔弹",
+    "交换",
+    "交换弹"
    ]
   },
   {
@@ -2015,30 +2169,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "",
    "price": "170",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
+    "0": -1,
+    "1": -1,
+    "2": -1,
     "3": 0.6,
     "4": 0.6,
     "5": 0.6,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
     "3": 0.46,
     "4": 0.42,
     "5": 0.48,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "施放延迟": "+80 ( +1.33 )",
@@ -2055,6 +2209,15 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "payload"
+   ],
+   "aliases": [
+    "召唤诱饵鹿",
+    "鹿",
+    "🦌",
+    "召唤鹿",
+    "召唤鹿诱饵",
+    "诱饵鹿",
+    "鹿法术"
    ]
   },
   {
@@ -2070,30 +2233,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "5",
    "price": "140",
    "tiers_raw": {
-    "0": -1.0,
+    "0": -1,
     "1": 0.6,
     "2": 0.6,
     "3": 0.8,
     "4": 0.6,
     "5": 0.6,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
+    "0": 0,
     "1": 0.71,
     "2": 0.44,
     "3": 0.62,
     "4": 0.42,
     "5": 0.48,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "伤害增强",
@@ -2107,6 +2270,13 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "damage"
+   ],
+   "aliases": [
+    "伤害增强",
+    "红拳",
+    "🥊",
+    "加伤",
+    "伤害增加"
    ]
   },
   {
@@ -2122,30 +2292,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "0",
    "price": "30",
    "tiers_raw": {
-    "0": -1.0,
+    "0": -1,
     "1": 0.3,
-    "2": -1.0,
+    "2": -1,
     "3": 0.4,
-    "4": -1.0,
+    "4": -1,
     "5": 0.5,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
+    "0": 0,
     "1": 0.36,
-    "2": 0.0,
+    "2": 0,
     "3": 0.31,
-    "4": 0.0,
+    "4": 0,
     "5": 0.4,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "线性弧",
@@ -2159,6 +2329,13 @@ button.primary:active { transform: translateY(1px); }
    "roles": [
     "calibrator",
     "damage"
+   ],
+   "aliases": [
+    "线性路径",
+    "线性弧",
+    "线性轨迹",
+    "线性",
+    "线性弧度"
    ]
   },
   {
@@ -2174,29 +2351,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "1",
    "price": "50",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
+    "0": -1,
+    "1": -1,
     "2": 0.2,
-    "3": -1.0,
+    "3": -1,
     "4": 0.2,
     "5": 0.5,
     "6": 0.5,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": 1.0
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": 1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
+    "0": 0,
+    "1": 0,
     "2": 0.15,
-    "3": 0.0,
+    "3": 0,
     "4": 0.14,
     "5": 0.4,
     "6": 0.61,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 1.67
    },
    "fields": {
@@ -2210,6 +2387,12 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "calibrator"
+   ],
+   "aliases": [
+    "归零",
+    "零时",
+    "Ø",
+    "诺拉"
    ]
   },
   {
@@ -2225,29 +2408,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "20",
    "price": "120",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
-    "3": -1.0,
-    "4": -1.0,
-    "5": -1.0,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": 1.0
+    "0": -1,
+    "1": -1,
+    "2": -1,
+    "3": -1,
+    "4": -1,
+    "5": -1,
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": 1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
-    "3": 0.0,
-    "4": 0.0,
-    "5": 0.0,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 1.67
    },
    "fields": {
@@ -2260,6 +2443,12 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "aux"
+   ],
+   "aliases": [
+    "魔杖刷新",
+    "刷新环",
+    "法杖刷新",
+    "♻️"
    ]
   },
   {
@@ -2275,29 +2464,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "10",
    "price": "100",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
+    "0": -1,
+    "1": -1,
+    "2": -1,
     "3": 0.3,
     "4": 0.6,
     "5": 0.6,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": 1.0
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": 1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
     "3": 0.23,
     "4": 0.42,
     "5": 0.48,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 1.67
    },
    "fields": {
@@ -2309,6 +2498,13 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "trigger"
+   ],
+   "aliases": [
+    "追加触发",
+    "☀",
+    "☀️",
+    "追加",
+    "太阳"
    ]
   },
   {
@@ -2324,29 +2520,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "20",
    "price": "150",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
+    "0": -1,
+    "1": -1,
+    "2": -1,
     "3": 0.3,
     "4": 0.6,
     "5": 0.6,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": 1.0
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": 1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
     "3": 0.23,
     "4": 0.42,
     "5": 0.48,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 1.67
    },
    "fields": {
@@ -2359,6 +2555,17 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "trigger"
+   ],
+   "aliases": [
+    "追加定时",
+    "⏳",
+    "追加定时触发",
+    "定时触发",
+    "追加计时触发",
+    "计时触发",
+    "追加计时",
+    "沙漏",
+    "定时"
    ]
   },
   {
@@ -2374,29 +2581,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "20",
    "price": "150",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
+    "0": -1,
+    "1": -1,
+    "2": -1,
     "3": 0.3,
     "4": 0.6,
     "5": 0.6,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": 1.0
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": 1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
     "3": 0.23,
     "4": 0.42,
     "5": 0.48,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 1.67
    },
    "fields": {
@@ -2408,6 +2615,16 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "trigger"
+   ],
+   "aliases": [
+    "追加失效触发",
+    "💀",
+    "死亡触发",
+    "失效触发",
+    "追加死亡触发",
+    "骷髅头",
+    "失效",
+    "追加失效"
    ]
   },
   {
@@ -2425,28 +2642,28 @@ button.primary:active { transform: translateY(1px); }
    "tiers_raw": {
     "0": 0.8,
     "1": 0.8,
-    "2": 1.0,
-    "3": -1.0,
+    "2": 1,
+    "3": -1,
     "4": 0.7,
     "5": 0.5,
     "6": 0.4,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
     "0": 1.8,
     "1": 0.95,
     "2": 0.73,
-    "3": 0.0,
+    "3": 0,
     "4": 0.49,
     "5": 0.4,
     "6": 0.49,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "施放延迟": "+10 ( +0.17 )",
@@ -2462,12 +2679,18 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "calibrator"
+   ],
+   "aliases": [
+    "延迟施法",
+    "延迟施放",
+    "延迟",
+    "延时施法"
    ]
   },
   {
    "id": "IF_HP",
    "role": "aux",
-   "note": "条件-血量（可视为常备）",
+   "note": "条件-血量（固定 1 张）",
    "guaranteed": true,
    "wiki_page": "条件要求(法术)",
    "sprite_index": 408,
@@ -2477,29 +2700,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "0",
    "price": "100",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
-    "3": -1.0,
-    "4": -1.0,
-    "5": -1.0,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": 1.0
+    "0": -1,
+    "1": -1,
+    "2": -1,
+    "3": -1,
+    "4": -1,
+    "5": -1,
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": 1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
-    "3": 0.0,
-    "4": 0.0,
-    "5": 0.0,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 1.67
    },
    "fields": {
@@ -2512,6 +2735,15 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "aux"
+   ],
+   "aliases": [
+    "条件 - 低生命值",
+    "if-hp",
+    "hp(",
+    "hp（",
+    "要求-生命值低下",
+    "条件-低生命值",
+    "条件血量"
    ]
   },
   {
@@ -2527,29 +2759,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "90",
    "price": "200",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
-    "3": -1.0,
-    "4": -1.0,
+    "0": -1,
+    "1": -1,
+    "2": -1,
+    "3": -1,
+    "4": -1,
     "5": 0.1,
     "6": 0.2,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": 1.0
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": 1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
-    "3": 0.0,
-    "4": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
     "5": 0.08,
     "6": 0.24,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 1.67
    },
    "fields": {
@@ -2562,6 +2794,11 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "aux"
+   ],
+   "aliases": [
+    "陶",
+    "T",
+    "τ"
    ]
   },
   {
@@ -2577,29 +2814,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "35",
    "price": "200",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
+    "0": -1,
+    "1": -1,
+    "2": -1,
     "3": 0.2,
-    "4": -1.0,
+    "4": -1,
     "5": 0.3,
     "6": 0.2,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": 1.0
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": 1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
     "3": 0.15,
-    "4": 0.0,
+    "4": 0,
     "5": 0.24,
     "6": 0.24,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 1.67
    },
    "fields": {
@@ -2613,6 +2850,12 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "dn"
+   ],
+   "aliases": [
+    "一分为二",
+    "一分二",
+    "D2",
+    "d2"
    ]
   },
   {
@@ -2628,29 +2871,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "50",
    "price": "250",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
-    "3": -1.0,
+    "0": -1,
+    "1": -1,
+    "2": -1,
+    "3": -1,
     "4": 0.1,
     "5": 0.1,
     "6": 0.2,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": 1.0
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": 1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
-    "3": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
+    "3": 0,
     "4": 0.07,
     "5": 0.08,
     "6": 0.24,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 1.67
    },
    "fields": {
@@ -2664,6 +2907,12 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "dn"
+   ],
+   "aliases": [
+    "一分为三",
+    "一分三",
+    "D3",
+    "d3"
    ]
   },
   {
@@ -2679,29 +2928,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "70",
    "price": "300",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
-    "3": -1.0,
-    "4": -1.0,
+    "0": -1,
+    "1": -1,
+    "2": -1,
+    "3": -1,
+    "4": -1,
     "5": 0.1,
     "6": 0.1,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": 1.0
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": 1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
-    "3": 0.0,
-    "4": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
     "5": 0.08,
     "6": 0.12,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 1.67
    },
    "fields": {
@@ -2715,6 +2964,12 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "dn"
+   ],
+   "aliases": [
+    "一分为四",
+    "一分四",
+    "D4",
+    "d4"
    ]
   },
   {
@@ -2730,29 +2985,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "200",
    "price": "400",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
-    "3": -1.0,
-    "4": -1.0,
-    "5": -1.0,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": 1.0
+    "0": -1,
+    "1": -1,
+    "2": -1,
+    "3": -1,
+    "4": -1,
+    "5": -1,
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": 1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
-    "3": 0.0,
-    "4": 0.0,
-    "5": 0.0,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 1.67
    },
    "fields": {
@@ -2769,6 +3024,12 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "dn"
+   ],
+   "aliases": [
+    "一分为十",
+    "一分十",
+    "D10",
+    "d10"
    ]
   },
   {
@@ -2784,30 +3045,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "",
    "price": "130",
    "tiers_raw": {
-    "0": 1.0,
-    "1": -1.0,
-    "2": -1.0,
-    "3": 1.0,
+    "0": 1,
+    "1": -1,
+    "2": -1,
+    "3": 1,
     "4": 0.7,
-    "5": -1.0,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "5": -1,
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
     "0": 2.24,
-    "1": 0.0,
-    "2": 0.0,
+    "1": 0,
+    "2": 0,
     "3": 0.77,
     "4": 0.49,
-    "5": 0.0,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "投射物伤害": "6.25",
@@ -2825,6 +3086,11 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "speed"
+   ],
+   "aliases": [
+    "黏液球",
+    "粘液球",
+    "粘液弹"
    ]
   },
   {
@@ -2840,29 +3106,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "40",
    "price": "200",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
-    "3": -1.0,
-    "4": -1.0,
+    "0": -1,
+    "1": -1,
+    "2": -1,
+    "3": -1,
+    "4": -1,
     "5": 0.1,
     "6": 0.2,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": 1.0
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": 1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
-    "3": 0.0,
-    "4": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
     "5": 0.08,
     "6": 0.24,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 1.67
    },
    "fields": {
@@ -2875,6 +3141,12 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "aux"
+   ],
+   "aliases": [
+    "伽马",
+    "γ",
+    "Γ",
+    "伽马校正"
    ]
   },
   {
@@ -2890,29 +3162,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "",
    "price": "300",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
+    "0": -1,
+    "1": -1,
+    "2": -1,
     "3": 0.6,
     "4": 0.6,
     "5": 0.8,
     "6": 0.6,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
+    "7": -1,
+    "8": -1,
+    "9": -1,
     "10": 0.3
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
     "3": 0.46,
     "4": 0.42,
     "5": 0.64,
     "6": 0.73,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 0.5
    },
    "fields": {
@@ -2929,6 +3201,10 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "carrier"
+   ],
+   "aliases": [
+    "高能激光",
+    "强烈汇聚之光"
    ]
   },
   {
@@ -2944,30 +3220,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "10",
    "price": "200",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
+    "0": -1,
+    "1": -1,
     "2": 0.5,
     "3": 0.6,
     "4": 0.5,
     "5": 0.5,
-    "6": 1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "6": 1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
+    "0": 0,
+    "1": 0,
     "2": 0.36,
     "3": 0.46,
     "4": 0.35,
     "5": 0.4,
     "6": 1.22,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "量子分割",
@@ -2979,6 +3255,11 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "limit"
+   ],
+   "aliases": [
+    "量子纠缠",
+    "量子",
+    "量子分割"
    ]
   },
   {
@@ -2995,15 +3276,15 @@ button.primary:active { transform: translateY(1px); }
    "price": "230",
    "tiers_raw": {
     "0": 0.8,
-    "1": 1.0,
-    "2": 1.0,
+    "1": 1,
+    "2": 1,
     "3": 0.7,
     "4": 0.5,
     "5": 0.3,
     "6": 0.2,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0
+    "7": -1,
+    "8": -1,
+    "9": -1
    },
    "tiers_pct": {
     "0": 1.8,
@@ -3013,9 +3294,9 @@ button.primary:active { transform: translateY(1px); }
     "4": 0.35,
     "5": 0.24,
     "6": 0.24,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0
+    "7": 0,
+    "8": 0,
+    "9": 0
    },
    "fields": {
     "穿凿伤害": "0.25",
@@ -3032,12 +3313,19 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "carrier"
+   ],
+   "aliases": [
+    "全知之眼",
+    "x-ray",
+    "🩻",
+    "全视之眼",
+    "全视"
    ]
   },
   {
    "id": "IF_HALF",
    "role": "aux",
-   "note": "条件-间隔（每隔）：回绕时用于只释放一次载体/载荷（可视为常备）",
+   "note": "条件-间隔（每隔）（固定 1 张）",
    "guaranteed": true,
    "wiki_page": "条件要求(法术)",
    "sprite_index": 409,
@@ -3047,29 +3335,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "0",
    "price": "100",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
-    "3": -1.0,
-    "4": -1.0,
-    "5": -1.0,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": 1.0
+    "0": -1,
+    "1": -1,
+    "2": -1,
+    "3": -1,
+    "4": -1,
+    "5": -1,
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": 1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
-    "3": 0.0,
-    "4": 0.0,
-    "5": 0.0,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 1.67
    },
    "fields": {
@@ -3082,12 +3370,23 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "aux"
+   ],
+   "aliases": [
+    "条件 - 间隔",
+    "◑(",
+    "◑（",
+    "if-half",
+    "half(",
+    "要求-每次",
+    "条件-间隔",
+    "条件每隔",
+    "每隔"
    ]
   },
   {
    "id": "IF_END",
    "role": "aux",
-   "note": "条件-结束（终止）：条件作用域终点（可视为常备）",
+   "note": "条件-结束（终止）：条件作用域终点（固定 1 张）",
    "guaranteed": true,
    "wiki_page": "条件要求(法术)",
    "sprite_index": 410,
@@ -3097,29 +3396,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "0",
    "price": "10",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
-    "3": -1.0,
-    "4": -1.0,
-    "5": -1.0,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": 1.0
+    "0": -1,
+    "1": -1,
+    "2": -1,
+    "3": -1,
+    "4": -1,
+    "5": -1,
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": 1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
-    "3": 0.0,
-    "4": 0.0,
-    "5": 0.0,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 1.67
    },
    "fields": {
@@ -3132,6 +3431,15 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "aux"
+   ],
+   "aliases": [
+    "条件 - 结束",
+    ")",
+    "）",
+    "if-end",
+    "要求-终点",
+    "条件-结束",
+    "条件结束"
    ]
   },
   {
@@ -3147,30 +3455,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "2",
    "price": "40",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
+    "0": -1,
+    "1": -1,
     "2": 0.2,
     "3": 0.3,
     "4": 0.4,
-    "5": -1.0,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "5": -1,
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
+    "0": 0,
+    "1": 0,
     "2": 0.15,
     "3": 0.23,
     "4": 0.28,
-    "5": 0.0,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "真实环绕",
@@ -3184,6 +3492,12 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "payload"
+   ],
+   "aliases": [
+    "行星环绕",
+    "自绕",
+    "公转",
+    "真实环绕"
    ]
   },
   {
@@ -3199,29 +3513,29 @@ button.primary:active { transform: translateY(1px); }
    "mana": "90",
    "price": "240",
    "tiers_raw": {
-    "0": -1.0,
-    "1": -1.0,
-    "2": -1.0,
+    "0": -1,
+    "1": -1,
+    "2": -1,
     "3": 0.2,
     "4": 0.2,
-    "5": -1.0,
+    "5": -1,
     "6": 0.8,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
+    "7": -1,
+    "8": -1,
+    "9": -1,
     "10": 0.2
    },
    "tiers_pct": {
-    "0": 0.0,
-    "1": 0.0,
-    "2": 0.0,
+    "0": 0,
+    "1": 0,
+    "2": 0,
     "3": 0.15,
     "4": 0.14,
-    "5": 0.0,
+    "5": 0,
     "6": 0.97,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
     "10": 0.33
    },
    "fields": {
@@ -3234,6 +3548,10 @@ button.primary:active { transform: translateY(1px); }
    },
    "roles": [
     "payload"
+   ],
+   "aliases": [
+    "环绕拉帕",
+    "拉帕环绕"
    ]
   },
   {
@@ -3249,30 +3567,30 @@ button.primary:active { transform: translateY(1px); }
    "mana": "0",
    "price": "20",
    "tiers_raw": {
-    "0": -1.0,
+    "0": -1,
     "1": 0.4,
-    "2": -1.0,
+    "2": -1,
     "3": 0.4,
-    "4": -1.0,
+    "4": -1,
     "5": 0.4,
-    "6": -1.0,
-    "7": -1.0,
-    "8": -1.0,
-    "9": -1.0,
-    "10": -1.0
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
    },
    "tiers_pct": {
-    "0": 0.0,
+    "0": 0,
     "1": 0.48,
-    "2": 0.0,
+    "2": 0,
     "3": 0.31,
-    "4": 0.0,
+    "4": 0,
     "5": 0.32,
-    "6": 0.0,
-    "7": 0.0,
-    "8": 0.0,
-    "9": 0.0,
-    "10": 0.0
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
    },
    "fields": {
     "官方中文名": "水平路径",
@@ -3286,10 +3604,373 @@ button.primary:active { transform: translateY(1px); }
    "roles": [
     "calibrator",
     "damage"
+   ],
+   "aliases": [
+    "水平路径",
+    "水平",
+    "水平轨迹"
    ]
+  },
+  {
+   "id": "BURST_3",
+   "role": "aux",
+   "note": "三重法术（触手施法块补抽）",
+   "roles": [
+    "aux"
+   ],
+   "guaranteed": false,
+   "wiki_page": "多重法术",
+   "sprite_index": 163,
+   "status": "ok",
+   "name_official": "三重法术",
+   "type": "多重释放",
+   "mana": "2",
+   "price": "160",
+   "tiers_raw": {
+    "0": -1,
+    "1": 0.7,
+    "2": 0.7,
+    "3": 0.7,
+    "4": 0.7,
+    "5": 0.7,
+    "6": 0.7,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
+   },
+   "tiers_pct": {
+    "0": 0,
+    "1": 0.83,
+    "2": 0.51,
+    "3": 0.54,
+    "4": 0.49,
+    "5": 0.56,
+    "6": 0.85,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
+   },
+   "fields": {
+    "官方中文名": "三重法术",
+    "类型": "多重释放",
+    "法力消耗": "2",
+    "抽取数": "3",
+    "基础价格": "160"
+   },
+   "aliases": [
+    "三重施法",
+    "三重",
+    "3重",
+    "三重法术",
+    "三抽"
+   ]
+  },
+  {
+   "id": "BURST_4",
+   "role": "aux",
+   "note": "四重法术（触手施法块补抽）",
+   "roles": [
+    "aux"
+   ],
+   "guaranteed": false,
+   "wiki_page": "多重法术",
+   "sprite_index": 164,
+   "status": "ok",
+   "name_official": "四重法术",
+   "type": "多重释放",
+   "mana": "5",
+   "price": "180",
+   "tiers_raw": {
+    "0": -1,
+    "1": -1,
+    "2": 0.4,
+    "3": 0.5,
+    "4": 0.6,
+    "5": 0.6,
+    "6": 0.6,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
+   },
+   "tiers_pct": {
+    "0": 0,
+    "1": 0,
+    "2": 0.29,
+    "3": 0.38,
+    "4": 0.42,
+    "5": 0.48,
+    "6": 0.73,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
+   },
+   "fields": {
+    "官方中文名": "四重法术",
+    "类型": "多重释放",
+    "法力消耗": "5",
+    "抽取数": "4",
+    "基础价格": "180"
+   },
+   "aliases": [
+    "四重施法",
+    "四重",
+    "4重",
+    "四重法术",
+    "四抽"
+   ]
+  },
+  {
+   "id": "BURST_2",
+   "role": "aux",
+   "roles": [
+    "aux"
+   ],
+   "note": "双重法术",
+   "guaranteed": false,
+   "status": "ok",
+   "wiki_page": "多重法术",
+   "sprite_index": 162,
+   "name_official": "双重法术",
+   "type": "多重释放",
+   "mana": "0",
+   "price": "140",
+   "tiers_raw": {
+    "0": 0.8,
+    "1": 0.8,
+    "2": 0.8,
+    "3": 0.8,
+    "4": 0.8,
+    "5": 0.8,
+    "6": 0.8,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
+   },
+   "tiers_pct": {
+    "0": 1.8,
+    "1": 0.95,
+    "2": 0.58,
+    "3": 0.62,
+    "4": 0.56,
+    "5": 0.64,
+    "6": 0.97,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
+   },
+   "aliases": [
+    "二重施法",
+    "二重",
+    "2重",
+    "二重法术",
+    "二抽",
+    "双重施法",
+    "双重",
+    "双抽"
+   ]
+  },
+  {
+   "id": "BLOOD_MAGIC",
+   "role": "aux",
+   "roles": [
+    "aux"
+   ],
+   "note": "血魔法",
+   "guaranteed": false,
+   "status": "ok",
+   "wiki_page": "血液魔法",
+   "sprite_index": 194,
+   "name_official": "血魔法",
+   "type": "实用",
+   "mana": "-100",
+   "price": "150",
+   "tiers_raw": {
+    "0": -1,
+    "1": -1,
+    "2": -1,
+    "3": -1,
+    "4": -1,
+    "5": 0.3,
+    "6": 0.7,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": 0.5
+   },
+   "tiers_pct": {
+    "0": 0,
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0.23,
+    "6": 0.82,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0.82
+   },
+   "aliases": [
+    "血魔法",
+    "血液魔法",
+    "👁",
+    "血眼"
+   ]
+  },
+  {
+   "id": "BLOODLUST",
+   "role": "damage",
+   "roles": [
+    "damage"
+   ],
+   "note": "嗜血（固定 1 张）",
+   "guaranteed": true,
+   "status": "ok",
+   "wiki_page": "嗜血",
+   "sprite_index": 230,
+   "name_official": "嗜血",
+   "type": "投射修正",
+   "mana": "2",
+   "price": "160",
+   "tiers_raw": {
+    "0": -1,
+    "1": 0.2,
+    "2": -1,
+    "3": 0.3,
+    "4": 0.6,
+    "5": 0.7,
+    "6": 0.3,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
+   },
+   "tiers_pct": {
+    "0": 0,
+    "1": 0.24,
+    "2": 0,
+    "3": 0.23,
+    "4": 0.41,
+    "5": 0.55,
+    "6": 0.35,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
+   },
+   "aliases": [
+    "嗜血"
+   ]
+  },
+  {
+   "id": "KANTELE_A",
+   "role": "aux",
+   "roles": [
+    "aux"
+   ],
+   "note": "康特勒琴 - 音符A（固定 1 张）",
+   "guaranteed": true,
+   "status": "ok",
+   "wiki_page": "音符法术",
+   "sprite_index": 363,
+   "name_official": "康特勒琴 - 音符A",
+   "type": "其他",
+   "mana": "1",
+   "price": "10",
+   "tiers_raw": {
+    "0": -1,
+    "1": -1,
+    "2": -1,
+    "3": -1,
+    "4": -1,
+    "5": -1,
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": 0
+   },
+   "tiers_pct": {
+    "0": 0,
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
+   },
+   "aliases": [
+    "康特勒琴 - 音符A",
+    "琴音符A",
+    "齐特琴-音符A",
+    "康特勒琴-音符A",
+    "琴A"
+   ]
+  },
+  {
+   "id": "HEAL_BULLET",
+   "roles": [
+    "aux"
+   ],
+   "role": "aux",
+   "guaranteed": false,
+   "note": "治疗魔弹用至 0 次后可占血魔法的槽位，保留次数限制",
+   "wiki_page": "治疗魔弹",
+   "sprite_index": 74,
+   "name_official": "治疗魔弹",
+   "aliases": [
+    "治疗魔弹",
+    "治疗弹",
+    "治疗",
+    "0次",
+    "0 次",
+    "耗尽",
+    "占位"
+   ],
+   "type": "投射物",
+   "status": "ok",
+   "mana": "15",
+   "price": "60",
+   "tiers_raw": {
+    "0": -1,
+    "1": -1,
+    "2": 1,
+    "3": 1,
+    "4": 0.6,
+    "5": -1,
+    "6": -1,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": -1
+   },
+   "tiers_pct": {
+    "0": 0,
+    "1": 0,
+    "2": 0.72,
+    "3": 0.76,
+    "4": 0.41,
+    "5": 0,
+    "6": 0,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 0
+   }
   }
  ]
-};</script>
+}
+;</script>
 <script>/* 自动生成，请勿手工编辑。生成脚本：scripts/impl/gen_icon_data.py */
 window.ICON_DATA = {
   "LIGHT_SHOT": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAA+ElEQVR4nO3XMQ6CMBgF4NcXd3cOoCFh4CAOHsBRJ8/jhKNH8A6uDCZGD8A1cIKwEEBK6mv7TQR+8pP8L6UFomgWA0fOxbturi+nrRm634cQR4gzrhoXj7qNSvn84Nc4yU+AEGeWbtCNQZ5tBuvLiXGSnwAhzrhqHFchXyK0ctV4zs/LqwkQ4kzfg/RwbUfZ9bodje2aoCdAhLYKrbN9baPGFkIc4WuEqvI++PKYmqUR4gifIpT2/HTGcBUnQhwhjhBHiCNC2AtVI1aYJN9NqreFEEeEtp1OOlH5hzgR4ojQDvW2xEO99xFaIk62YuPVBOj6A6IIbn0B25RabMqL6ckAAAAASUVORK5CYII=',
@@ -3343,6 +4024,13 @@ window.ICON_DATA = {
   "TRUE_ORBIT": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAABFElEQVR4nO2ZvQrCMBSFzz34CoK4OguOgs/gu/goju4+S8VFEJxd1cF3iJNaoYHUxJ/T5JtK2psEzselbYBCIQqLKa5Ozt2v17vrY3x/vDyuJ6NB43id7WL89j4IcQhxLOQh556qbM7P8dnQohS8M10e3Ls6ySdAiGMhHSaVKm1xNXXNmvcgnwAhjsXEF1L7sljAPM5T65tHPgFCnF4qbVJhtXVLF1LAPt15vAsnUpQQh+hSF/qEKm3nsZZqySdA5KaQeSIuXShXhQhxCHGI3LrQNztVFgkQXVLIWn4N/QOEOIQ45rvxDwpNA/5ayydA5HbAUSeVWpXnrG0171vnEyDEsZjimHebVGdthDj89QYKBfyWG6EdaF8ALPiYAAAAAElFTkSuQmCC',
   "ORBIT_LARPA": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAABOElEQVR4nO2ZPW4CMRCF3zwo0gAlJ0gT5RrhAIhDUOQ4FBwi4gDkGEFpcgJK2IYGJpVZg7BYfna1Y/uTLI0s/8h6T9aMDWQyDyGoAVVVF2+/y/7BSJ6+H2EcwjjdOhb1bdP/uDxm96szF7+8yWeyChDGEbSAzVdpp8HkNjuZV4BIwULFQt9d3BvLqk12IoxDGKeLlkFilZQCRKy3UNHgzROiWOjUxb2xzKNUgIj1FpI9hi5W1Z9jv1yvqvyK7GTNCnN9ZI8/xK4AEdMB1ONcekeV8U1CGIeI6QDioR28uhaaHLKW3x8aUwXtYO1apQNYhEikIptey0meRXFjDmZeASKFiuxwwFHWtkEYhzCONPkMWAeEcYiUX6d3gU+KzbJMr/0PjnvyoegVIIwjdSyav1lTslAmg8f4B3AsaXEGXGghAAAAAElFTkSuQmCC',
   "HORIZONTAL_ARC": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAABDElEQVR4nGNgGAWjYBSMglEwCkbBKBi5gJFUDbzxS0tg7M8Lo3uo4QheCsxkYhjigIlhJCQhhepT/2HsB61mJCc7UoACiXYN+RhgYhjigAWXRMbW7/CoXLH1QAM2NZzeLVZwg0QU4WxmbiFubOr/fn33Fcb+8+b+MRj7+9YaOPvD+7cN2Nwww5uTcVjGABPDEAeMyBzkKFt98NIaGDvUXi8ExnZU4sBqUJgGaRavuoFdfP+9HwyE3ICcnIZ8DDAxDHHASGop9GGaZyMtSyGBrO31MHaEtwPc3tFSaLACRmIUjbaFaAiYGIY4YCRVw2iPjMqAidoGjoJRMApGwSgYBaNgFIyCUTAKGIYKAABIbWIjibHx9AAAAABJRU5ErkJggg==',
+  "BURST_3": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAoUlEQVQ4jdWSzRFDERSFD5MW7BVDBaqw14smqIAObPShCFlJ/GVenpksclZc957zMYC/krW2zjUyF0oplTFGUkpLs3MOnHMAgNaaAADtB0spta2dc1/R0DZw4yaDKADknJcDYwyuKF4GJ4oxvg2klOQuhfd+fMST9MHgE4UQYqFo6ZcEO8M+HQAe/UZKSUIIdW4WQmzTt+oNZimljv/L7/QECkZPbiKaMnEAAAAASUVORK5CYII=',
+  "BURST_4": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAw0lEQVQ4jdWRsRGDMAxFHxyDUDACGwATwBL0FIxAwShmAjSEB/AGbtjAaYLjBAOXLnmVT2dJz/7w9ySfBWutm+eZrut8bZom6roGQERYlsX3pWGjtdYBDMOAUiq6cds2qqpybds6gGxv/ka7LEt/TgG01odLVxYh6e2NE4wxrwFN0yQxi51xHBERlFJv+rcGZ88wxvgk/IA7izMuDbTWPv/YdnjGGFqs6+ojFRGAw5CQLFbcfzjPc/q+TwBXFMVh+2/wABHBWROkn1n4AAAAAElFTkSuQmCC',
+  "BURST_2": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAABnRSTlMAAAAAAABupgeRAAAAiklEQVR4nMWR0Q0EIQhE2e3BPiyC6cjEGqwJi7APmrgPEpcF7/Ny84UKvnEk+rNEJOxcfqGqpZRjNwAr7t2qqlZ8Q/XeiegSkVqrPzNINmOQG8BaKxjLhDnny1KQ0b3GGM9AhrTW9pVBZ0LQjugZyBBmPkLOBD8cxl4ft6MEYO9mZu8nKmef4/q9PtkxQWerYM6bAAAAAElFTkSuQmCC',
+  "BLOOD_MAGIC": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABEklEQVQ4jdWRsUrDUBSGP4uji0MWQRBcChcs5AkCYh8g481iO3TzBQqBQiEv0K1DKkIDLpmdpFkcCxUy6iLIhVCFrC3cDmpIehvRTf/pnHPP///nngP/Hnu7imkQ6ONut8hfwhAA0e/v7DfIuVI6V0pfCK+Ic6V0GgQ6kVL/mPz2vDJEcqUqIo26sQHCwZ1h8j4e87hYmO4jIXQiZcVp2z2RUidS6o7jT794laV0HH96efQkAU6aTQ57PeBjiQfrNYP7FXYWc5WmBW+/LDCZDT0cHzuL5fXrKfbtOXPLBcDOYrDcCJBlToMtTGZD76zVAogelsuiPrfcqPT2PW7a7dpTjYSoP+Ovmj5hfAGgPPrfxwZgiKMm5h3ZAAAAAABJRU5ErkJggg==',
+  "BLOODLUST": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABTklEQVQ4ja2TsWrCUBSGvysSaHHo4iIimUKbLnfQrWMfQMgj+AwZO3XsA/gUTl07WpcouBhDB+lQCqWLQ0wgSzroSW9i0qk/hPy557//PefkXPhP5O5dLg9AoHUoXNYDrcPGzea3KazGpq77KLwtZGnFW4DX+6N49DJXwtWJR0nKZLFSQ8vygAeAVmGQZTPhUZIyHvTzKEkBGA/6OcD15QUAw6xzU8og0DocrdcuwOzzu0h1s4/Z7OOGjhkG4igpH9GlaliHlll/FVGSsosPBReY+jaU6zdP3cUHfMfm6e29ZGzqWwCnrpZO8XpdfMcGwHdsnj++CmPR/xqcejBZrFSUpHi97lk5vmNze9XB1Jd6IMMiJnX9mCxW6iwAx8kyR/gvmOMNxiSqcK6qwaUVb5dZNhtalleknTX/tWLGA61D8y4Il7d5FxpRJ6pb+wGL77XnoP1f/gAAAABJRU5ErkJggg==',
+  "KANTELE_A": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAZUlEQVQ4jWNgGLRgZ2vcf2LUMeGSMHcyI8oinAYQC0gyAJu3SDKAWG8xMDAwMHw4PuU/Nj66OEkuQNdMtGJcrmFgYGBgIcaGk/tO4eVj1UxsQsKqmBTNjMiaYNEkYJnDiFPHoAMA0m00se1Ro+oAAAAASUVORK5CYII=',
+  "HEAL_BULLET": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAA60lEQVR4nO3YQQqDQAwF0O9nDmKhhS57j+qJ2mV7IvUeXQot1JvYrYsOOhCRP+YtJWaESBIGcM65LRVWiZrvdUyJrw+dydmEOEJcWCNpVbZ/n7dDZX4WIY4QF6wSnctLYkxncq58BQhxhDhCHJFrF2oiu82SbrPEe7z9zd8Pr6TdSb4CxB4GWRXZbVId8ZiPKdN2J/kKEOIIcYQ4Yg9dqJ10gyWDLNZtPrjPvttHBlm2FSBy/YXq6L1Nl7TbxJyKp98LZfELEeIIcYS4YJVoOoCmK3EsxgohjhAX1ki6xi10thXg1h/gnHOQ9gOziisq53HvugAAAABJRU5ErkJggg==',
   "STAFF_125": 'data:image/png;base64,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',
   "STAFF_15": 'data:image/png;base64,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'
 };
@@ -3396,17 +4084,7 @@ window.ICON_DATA = {
     HELL_TRAVERSE: { default: 0, expert: 14 },   // 两侧穿行 7000 px ≈ 14 chunk 空隙
     HELL_CHUNK_COST: 2 * 2.0,     // 搜 1 chunk 法术 = 跑 2 chunk × 混合地形 2.0
     HELL_REFILL: 43,              // 走 22000 px 空隙重刷一轮
-    /**
-     * 搜索模式（「去哪刷」）：模式内各等级均匀出现，一次抽取只出一个等级。
-     * 收集难度按「每个法术先指派到对自己最有利的模式 → 阶段内 3-范数 → 阶段间求和」计算。
-     */
-    /**
-     * 三个刷点（口径 v7.2）：cost = 走一轮的时间；needsWorld = 要跨平行世界才有库存。
-     *
-     * ⚠️ 主世界 7 座圣山按用户设定「已搜完」，所以**第一轮就要跨平行世界**——
-     *    换世界成本不是「第二轮起才付」，而是每次开新世界都付（见 WORLD_RESET）。
-     *    一次跨世界会把圣山和繁茂一起补满（同一趟平行世界）。
-     */
+    // 主世界圣山已搜完，上下繁茂均可搜。圣山和繁茂共享平行世界库存。
     ZONES: [
       { key: 'holy',  label: '圣山', cost: 76.7,  needsWorld: true },
       { key: 'fungi', label: '繁茂', cost: 685.7, needsWorld: true },
@@ -3414,13 +4092,14 @@ window.ICON_DATA = {
     ],
     WORLD_RESET: 113.2,          // 跨平行世界：上升 25.6 空隙 + 64.1 空隙 + 5.86×固体4
     MODE: 'default',             // 'default' 默认 / 'expert' 熟练玩家
-    // 繁茂单轮成本 = 42 chunk × 4（搜法杖）× 混合 2.0 × 危险惩罚 + 入场 13.67
+    // 下区按相同卡片密度折算，穿过 11 区块固体的附加权重为 44。
+    LOWER_CAPACITY: 11 / 42,
+    LOWER_ACCESS: 11 * 4,
     FUNGI_BASE: 42 * 4 * 2.0,
     FUNGI_ENTRY: 4000 / 512 + 1500 / 512 * 2,
     DANGER_FUNGI: { default: 2.0, expert: 1.5 },
     /**
-     * 切换玩家水平。只影响繁茂的危险惩罚（默认 2.0 / 熟练 1.5），
-     * 因为「地形系数」是客观的，只有「被怪打断的频率」随熟练度变。
+     * 玩家水平影响繁茂与地狱的权重。
      */
     setMode: function (mode) {
       if (!(mode in CFG.DANGER_FUNGI)) mode = 'default';
@@ -3439,9 +4118,9 @@ window.ICON_DATA = {
 
     // 法杖倍率 → 容量（迅捷之杖 1.25 固定 19 格，多重之杖 1.5 固定 26 格）
     STAFFS: [
-      { key: '1', mult: 1, cap: 26, label: '一般法杖 ×1.0', icon: '' },
-      { key: '1.25', mult: 1.25, cap: 19, label: '迅捷之杖 ×1.25', icon: 'STAFF_125' },
-      { key: '1.5', mult: 1.5, cap: 26, label: '多重之杖 ×1.5', icon: 'STAFF_15' }
+      { key: '1', mult: 1, draw: 1, cap: 26, label: '一般法杖 ×1.0', icon: '' },
+      { key: '1.25', mult: 1.25, draw: 1, cap: 19, label: '迅捷之杖 ×1.25', icon: 'STAFF_125' },
+      { key: '1.5', mult: 1.5, draw: 26, cap: 26, label: '多重之杖 ×1.5', icon: 'STAFF_15' }
     ],
     STAFF_CAP: { '1': 26, '1.25': 19, '1.5': 26 },
     // 「追加*触发」系列：三者可互换，用于把被复制的多个法术打成一个组
@@ -3449,7 +4128,8 @@ window.ICON_DATA = {
     // 载体必须搭配的触发（Wiki：黑洞 / 闪电弹 / 强烈汇聚之光 都要追加失效触发）
     CARRIER_TRIGGER: 'ADD_DEATH_TRIGGER',
     // 交换鹿需要非零伤害，以下修正可互换（红拳 / 蓝拳 / 线性弧 / 水平弧）
-    DAMAGE_MODS: ['DAMAGE', 'LIGHT_SHOT', 'LINE_ARC', 'HORIZONTAL_ARC'],
+    DAMAGE_MODS: ['DAMAGE', 'BLOODLUST', 'LIGHT_SHOT', 'LINE_ARC', 'HORIZONTAL_ARC'],
+    isFixed: function (id) { return /^IF_/.test(id) || id === 'BLOODLUST' || id === 'KANTELE_A'; },
     // 上/下飞对触手完全等价（触手不受方向影响，只把速度转成发射方向上的速度）
     FLY: ['FLY_UPWARDS', 'FLY_DOWNWARDS'],
     // 校准器用的瞄准修正
@@ -3757,170 +4437,142 @@ window.ICON_DATA = {
   })();
 
   // ---------------------------------------------------------------- 评分
-  /* ==========================================================================
-   * Score —— 收集难度（口径 v7.2，docs/权重口径评估.md §11~§12）
-   *
-   * 单位：1 = 直线穿过 1 个 chunk（512 px）空隙地形的时间。
-   *
-   *   1) 每个缺失法术在三个区域各有「走一轮能拿到几份」Y_z(s)（见 Plan.yields）
-   *   2) 单份成本 = 缺口 / Y_z(s)，单位「轮」
-   *   3) 指派：让总耗时最小（初值各自最有利 + 最速下降）
-   *   4) 区域聚合：k_z = ( Σ cost³ )^(1/3) 轮（同一区域是「一起刷」的，由最难凑的项主导）
-   *      time_z = k_z × 单轮耗时 + max(0, k_z − 1) × 换世界成本
-   *   5) 总难度 S = Σ_z time_z
-   *
-   * 为什么换世界要单独加：圣山/繁茂 刷完一轮库存就空了，第二轮起要跨平行世界（113.2）；
-   * 地狱可以原地重刷（重刷成本已摊进单轮），所以没有这一项。
-   * ========================================================================== */
+  // S 为同页相对难度。各法术缺口只派给一个区域，区内聚合后再合计。
   var Score = (function () {
-    var NO_DATA = 1e6;
-    var NORM_K = 3;
-
     function cube(x) { return x * x * x; }
-    function cbrt(x) { return Math.pow(x, 1 / NORM_K); }
 
-    /**
-     * 各区域走 ks[g] 轮的总时间。
-     *
-     * ⚠️ 换世界成本是**共享**的：主世界 7 座圣山已搜完，所以第一次进圣山/繁茂就要跨一次
-     * 平行世界；一趟平行世界同时补满圣山（6 座）和繁茂（53 chunk），
-     * 所以「开世界次数 = 需要跨世界的区域里轮数最多的那个」，不是各区相加。
-     */
+    // 搜完上繁茂相当于 1 轮。以同密度折算，下繁茂另有 11/42 轮，
+    // 每次下行多穿 11 个固体区块，沿用上区入口，不重复计入入口代价。
     function zoneTimes(ks) {
-      var Z = CFG.ZONES, total = 0, hops = 0, worldK = 0;
-      for (var g = 0; g < Z.length; g++) {
-        var k = ks[g] || 0;
-        total += k * Z[g].cost;
-        if (Z[g].needsWorld) {
-          if (k > hops) hops = k;
-          worldK += k;
+      var h = ks[0] || 0, f = ks[1] || 0, l = ks[2] || 0, Z = CFG.ZONES;
+      var holyWorlds = Math.ceil(h);
+      var hops = Math.max(holyWorlds, Math.ceil(f) - 1);
+      var lower = 0, extra = 0, visits = 0;
+      // 固定世界数时，优先使用上区。尝试少跨一个世界，用已开世界的下区补足。
+      // 再减少一整个世界至少要额外下行 3 次，3×44−13.67 > 113.2。
+      if (hops > holyWorlds) {
+        var overflow = f - hops;
+        var count = Math.max(1, Math.ceil(overflow / CFG.LOWER_CAPACITY - 1e-12));
+        var penalty = count * CFG.LOWER_ACCESS - overflow * CFG.FUNGI_ENTRY;
+        if (count > 0 && count <= hops && penalty < CFG.WORLD_RESET) {
+          hops--;
+          lower = overflow;
+          visits = count;
+          extra = penalty;
         }
       }
-      return { total: total + hops * CFG.WORLD_RESET, hops: hops, worldK: worldK };
+      return { total: h * Z[0].cost + f * Z[1].cost + extra + l * Z[2].cost + hops * CFG.WORLD_RESET,
+               hops: hops, lower: lower, visits: visits, extra: extra,
+               worldK: holyWorlds + Math.max(0, Math.ceil(f - lower) - 1) };
     }
 
-    /** 单个区域的时间份额（换世界成本按轮数比例摊给需要跨世界的区域） */
-    function stageSplit(ks) {
-      var Z = CFG.ZONES;
-      var info = zoneTimes(ks);
-      var hopCost = info.hops * CFG.WORLD_RESET;
-      return Z.map(function (z, g) {
-        var k = ks[g] || 0;
-        var share = (z.needsWorld && info.worldK > 0) ? hopCost * k / info.worldK : 0;
-        return { rounds: k, time: k * z.cost + share };
+    function stageSplit(ks, info) {
+      info = info || zoneTimes(ks);
+      // 仅在确实需要跨界的两区间分摊，不向主世界已有的库存收费。
+      var demand = [Math.ceil(ks[0]), Math.max(0, Math.ceil(ks[1] - info.lower) - 1), 0];
+      var sum = info.worldK;
+      return CFG.ZONES.map(function (z, g) {
+        var share = sum ? info.hops * CFG.WORLD_RESET * demand[g] / sum : 0;
+        return { rounds: ks[g], time: ks[g] * z.cost + share + (g === 1 ? info.extra : 0) };
       });
     }
 
-    /** 该区域「第一轮」的有效成本：需要跨世界的刷点要连换世界一起付（主世界圣山已搜完） */
     function firstRoundCost(z) {
-      return z.cost + (z.needsWorld ? CFG.WORLD_RESET : 0);
+      return z.cost + (z.key === 'holy' ? CFG.WORLD_RESET : 0);
     }
 
-    /** 单份该法术的耗时（在最优区域） */
-    function unitCost(id) {
-      var y = Plan.yields(id), best = NO_DATA;
-      CFG.ZONES.forEach(function (z) {
-        if (y[z.key] > 0) best = Math.min(best, firstRoundCost(z) / y[z.key]);
+    function single(g, k) {
+      var ks = [0, 0, 0];
+      ks[g] = k;
+      return zoneTimes(ks).total;
+    }
+
+    function bestZone(id) {
+      var y = Plan.yields(id), best = null, low = Infinity;
+      CFG.ZONES.forEach(function (z, g) {
+        if (y[z.key] <= 0) return;
+        var value = single(g, 1 / y[z.key]);
+        if (value < low) { low = value; best = z; }
       });
       return best;
     }
 
-    /** 某个法术最有利的区域 */
-    function bestZone(id) {
-      var y = Plan.yields(id), best = null, bestRate = -1;
-      CFG.ZONES.forEach(function (z) {
-        var rate = y[z.key] > 0 ? y[z.key] / firstRoundCost(z) : 0;
-        if (rate > bestRate) { bestRate = rate; best = z; }
-      });
-      return { zone: best, rate: bestRate };
+    function unitCost(id) {
+      var z = bestZone(id);
+      return z ? single(CFG.ZONES.indexOf(z), 1 / Plan.yields(id)[z.key]) : Infinity;
     }
 
-    /**
-     * 指派：把每个缺失法术分到某个区域，使「区域时间求和」最小。
-     * 初值取各自最有利，再做最速下降（单步只接受最优的那一次移动）。
-     */
-    function assignZones(items) {
-      var Z = CFG.ZONES, G = Z.length, n = items.length;
-      if (!n) return { assign: [], cost: [], stages: [], total: 0 };
+    // 快筛：各自选择单独收集分数最低的区域，得到可行上界。
+    // 任一分配的各区基础分之和 ≥ 其三范数 ≥ 各法术最小基础分的三范数。
+    function prepare(items) {
+      var initial = [], sums = [0,0,0], lower = 0, base = 0;
+      var rows = items.map(function (it, i) {
+        var y = Plan.yields(it.id), order = [], bestBase = Infinity, alone = [];
+        var cost = CFG.ZONES.map(function (z, g) {
+          if (!(y[z.key] > 0)) return Infinity;
+          var k = it.lack / y[z.key];
+          order.push(g);
+          alone[g] = single(g, k);
+          bestBase = Math.min(bestBase, k * z.cost);
+          return k;
+        });
+        order.sort(function (a,b) { return alone[a] - alone[b]; });
+        var g = order[0];
+        if (g === undefined) throw new Error('缺少法术来源 ' + it.id);
+        initial[i] = g;
+        sums[g] += cube(cost[g]);
+        base += cube(bestBase);
+        lower = Math.max(lower, alone[g]);
+        return { i: i, order: order, cost: cost, priority: alone[g] };
+      });
+      return { rows: rows, initial: initial, lower: Math.max(lower, Math.cbrt(base)),
+               upper: zoneTimes(sums.map(Math.cbrt)).total };
+    }
 
-      var cost = [], acc = [], assign = [];
-      for (var g = 0; g < G; g++) acc[g] = 0;
-
-      for (var i = 0; i < n; i++) {
-        var y = Plan.yields(items[i].id);
-        cost[i] = [];
-        var b = 0;
-        for (g = 0; g < G; g++) {
-          var yz = y[Z[g].key];
-          cost[i][g] = yz > 0 ? items[i].lack / yz : NO_DATA * items[i].lack;
-          if (cost[i][g] < cost[i][b]) b = g;
-        }
-        assign[i] = b;
-        acc[b] += cube(cost[i][b]);
-      }
-
-      function ksOf(a) {
-        var ks = [];
-        for (var g2 = 0; g2 < G; g2++) ks[g2] = cbrt(a[g2]);
-        return ks;
-      }
-      var cur = zoneTimes(ksOf(acc));
-
-      for (var iter = 0; iter < 24; iter++) {
-        var bestDelta = -1e-9, bi = -1, bg = -1, bestKs = null, bestTotal = cur.total;
-        for (i = 0; i < n; i++) {
-          var from = assign[i];
-          for (g = 0; g < G; g++) {
-            if (g === from) continue;
-            var a1 = acc[from] - cube(cost[i][from]); if (a1 < 0) a1 = 0;
-            var a2 = acc[g] + cube(cost[i][g]);
-            var save1 = acc[from], save2 = acc[g];
-            acc[from] = a1; acc[g] = a2;
-            var ks2 = ksOf(acc), ev = zoneTimes(ks2);
-            acc[from] = save1; acc[g] = save2;
-            if (ev.total - cur.total < bestDelta) {
-              bestDelta = ev.total - cur.total; bi = i; bg = g;
-              bestKs = ks2; bestTotal = ev.total;
-            }
+    // 分支限界。每区需求增大时任何原有路线只会更贵或不可行，
+    // 因而部分分配的最低分是整条分支的下界。恢复旧值避免立方和相减残差。
+    function assignZones(items, prepared) {
+      var p = prepared || prepare(items), pick = p.initial.slice(), best = p.upper;
+      var seq = p.rows.slice().sort(function (a,b) { return b.priority - a.priority; });
+      var sums = [0,0,0], trial = [];
+      function visit(d) {
+        var row = seq[d];
+        for (var j = 0; j < row.order.length; j++) {
+          var g = row.order[j], old = sums[g];
+          trial[row.i] = g;
+          sums[g] = old + cube(row.cost[g]);
+          var bound = zoneTimes(sums.map(Math.cbrt)).total;
+          if (bound < best) {
+            if (d + 1 === seq.length) { best = bound; pick = trial.slice(); }
+            else visit(d + 1);
           }
+          sums[g] = old;
         }
-        if (bi < 0) break;
-        acc[assign[bi]] -= cube(cost[bi][assign[bi]]);
-        assign[bi] = bg;
-        acc[bg] += cube(cost[bi][bg]);
-        cur = { total: bestTotal, ks: bestKs };
       }
-
-      var ks = ksOf(acc);
-      var split = stageSplit(ks);
-      var stages = split.map(function (x) { return x.time; });
-      var rounds = split.map(function (x) { return x.rounds; });
-      return { assign: assign, cost: cost, stages: stages, rounds: rounds,
-               total: zoneTimes(ks).total, hops: zoneTimes(ks).hops };
+      if (seq.length && p.lower < best) visit(0);
+      pick.forEach(function (g, i) { sums[g] += cube(p.rows[i].cost[g]); });
+      var ks = sums.map(Math.cbrt), info = zoneTimes(ks);
+      var split = stageSplit(ks, info);
+      return { assign: pick, cost: p.rows.map(function (r) { return r.cost; }),
+               stages: split.map(function (s) { return s.time; }), rounds: ks,
+               total: info.total, hops: info.hops, lowerVisits: info.visits };
     }
 
-    /**
-     * 相对难度（S 值，单位「走过 1 个区块的时间」，越小越容易凑）
-     */
-    function missingCost(need, owned, guar, opt) {
-      opt = opt || {};
-      var skipOptional = !!opt.ignoreOptional;
-      var Z = CFG.ZONES;
-
-      // ---- 1) 收集缺口
-      var items = [], missingKinds = 0, missingPieces = 0;
+    function gaps(need, owned, guar, opt) {
+      var items = [];
       Object.keys(need).forEach(function (id) {
-        if (skipOptional && CFG.OPTIONAL_IDS[id]) return;
-        var n = need[id];
-        var o = (guar && guar[id]) ? n : (owned[id] || 0);
-        var lack = Math.max(0, n - o);
-        if (lack <= 0) return;
-        items.push({ id: id, lack: lack, need: n, owned: o });
-        missingKinds += 1;
-        missingPieces += lack;
+        if (opt && opt.ignoreOptional && CFG.OPTIONAL_IDS[id]) return;
+        var n = need[id], o = available(id, owned, guar);
+        if (o === Infinity) return;
+        if (n > o) items.push({ id: id, lack: n-o, need: n, owned: o });
       });
+      return items;
+    }
 
-      var plan = assignZones(items);
+    function describe(items, plan) {
+      var missingKinds = items.length;
+      var missingPieces = items.reduce(function (a,x) { return a+x.lack; }, 0);
+      var Z = CFG.ZONES;
       var detail = [], groups = [], acc = {};
       items.forEach(function (it, i) {
         var g = plan.assign[i];
@@ -3934,8 +4586,6 @@ window.ICON_DATA = {
       Z.forEach(function (z, g) {
         var cs = acc[z.key];
         if (!cs) return;
-        var cubeSum = 0;
-        cs.forEach(function (c) { cubeSum += cube(c); });
         groups.push({ key: z.key, label: z.label, cost: plan.stages[g],
                       rounds: plan.rounds[g], pieces: cs.length });
       });
@@ -3943,7 +4593,55 @@ window.ICON_DATA = {
       detail.sort(function (a, b) { return b.cost - a.cost; });
 
       return { sum: plan.total, kinds: missingKinds, pieces: missingPieces,
-               detail: detail, groups: groups };
+               detail: detail, groups: groups, plan: plan };
+    }
+
+    function missingCost(need, owned, guar, opt) {
+      var items = gaps(need, owned, guar, opt);
+      return describe(items, assignZones(items));
+    }
+
+    // 黑闪流式筛选。缺口相同的候选复用数值，详情仅在最终入选后展开。
+    function rankKey(need, opt, cutoff) {
+      var items = gaps(need, opt.owned || {}, opt.guaranteed || {}, opt);
+      var key = { kinds:items.length, pieces:items.reduce(function (n,x) { return n+x.lack; },0) };
+      if (opt.sortMode !== 'error') {
+        items.sort(function (a,b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+        var p = prepare(items);
+        if (p.lower > cutoff + 1e-8) return null;
+        key.sum = assignZones(items, p).total;
+      }
+      return key;
+    }
+
+    // 同缺口共享计算。仅当下界严格高于第 K 个可行上界时才淘汰，平局保留。
+    function rank(list, opt, limit) {
+      var byGap = new Map(), cap = Math.min(limit, list.length);
+      if (!cap) return [];
+      list.forEach(function (s) {
+        var items = gaps(s.need, s.owned, s.guar, opt);
+        items.sort(function (a,b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+        var key = items.map(function (it) { return it.id + '*' + it.lack; }).join('|');
+        if (!byGap.has(key)) byGap.set(key, { prepared: prepare(items) });
+        var batch = byGap.get(key);
+        s.score = { kinds: items.length, pieces: items.reduce(function (n,x) { return n+x.lack; },0),
+                    batch: batch, items: items };
+      });
+      if (opt.sortMode === 'error') {
+        list.sort(byError);
+        list = list.slice(0, cap);
+      } else if (list.length > cap) {
+        var bounds = list.map(function (s) { return s.score.batch.prepared.upper; });
+        var threshold = bounds.sort(function (a,b) { return a-b; })[cap-1];
+        list = list.filter(function (s) { return s.score.batch.prepared.lower <= threshold + 1e-8; });
+      }
+      list.forEach(function (s) {
+        var batch = s.score.batch, items = s.score.items;
+        if (!batch.plan) batch.plan = assignZones(items, batch.prepared);
+        s.score = describe(items, batch.plan);
+      });
+      if (opt.sortMode !== 'error') list.sort(byWeight);
+      return list.slice(0, cap);
     }
 
     /** 并列时的次级排序：误差 → 缺失种类数 → 总份数 */
@@ -3962,12 +4660,19 @@ window.ICON_DATA = {
     /** 备选排序：误差优先 */
     function byError(a, b) { return tieBreak(a, b); }
 
-    return { missingCost: missingCost, missingWeight: missingCost, unitCost: unitCost,
+    return { rank: rank, rankKey: rankKey, missingCost: missingCost, missingWeight: missingCost, unitCost: unitCost,
              assignZones: assignZones,
              bestZone: bestZone, zoneTimes: zoneTimes, stageSplit: stageSplit,
              firstRoundCost: firstRoundCost,
              tieBreak: tieBreak, byWeight: byWeight, byError: byError };
   })();
+
+  // A player's inventory may already include the one fixed pickup.
+  function available(id, owned, guar) {
+    var count = (owned && owned[id]) || 0;
+    if (!guar || !guar[id]) return count;
+    return CFG.isFixed(id) ? Math.max(1, count) : Infinity;
+  }
 
   // ---------------------------------------------------------------- 分区工具
   var Zone = (function () {
@@ -4009,7 +4714,7 @@ window.ICON_DATA = {
     function pickAlt(ids, owned, guar) {
       var best = ids[0], bestOwn = -1, bestCost = Infinity;
       ids.forEach(function (id) {
-        var o = (guar && guar[id]) ? 99 : (owned[id] || 0);
+        var o = available(id, owned, guar);
         var c = Score.unitCost(id);
         if (o > bestOwn || (o === bestOwn && c < bestCost)) {
           best = id; bestOwn = o; bestCost = c;
@@ -4029,8 +4734,7 @@ window.ICON_DATA = {
         Object.keys(opt).forEach(function (id) {
           var need = opt[id];
           n += need;
-          if (guar && guar[id]) return;
-          var lack = Math.max(0, need - (owned[id] || 0));
+          var lack = Math.max(0, need - available(id, owned, guar));
           if (lack > 0) c += Score.unitCost(id) * lack;
         });
         if (c < bestCost - 1e-9 || (Math.abs(c - bestCost) < 1e-9 && n < bestSlots)) {
@@ -4092,16 +4796,12 @@ window.ICON_DATA = {
       };
     }
 
-    /**
-     * 复制链行的提示语
-     *   禁抽：Dn 复制修正时会过量抽取（从第 2 份复制起每份抽一次），靠 Dn 的摆放顺序实现禁抽。
-     *   刷新环：两条链 或 回绕时必须；在法杖末端放刷新环配合条件法术也能规避多数过量抽取。
-     */
+    // 以该条候选实际用到的链数为准。打开多链开关后仍可能搜到单链。
     function hint(dec, ex) {
-      var parts = [];
-      if (dec && dec.chains.length) parts.push('Dn 链需禁抽（靠 Dn 的摆放顺序实现）');
-      if (ex && ex.reset) parts.push('含刷新环：' + ex.resetReason);
-      return parts.join('；');
+      if (dec && dec.chains.length > 1) {
+        return '双链需核对施法块抽数、禁抽和刷新顺序。若需额外多重施法，清单和槽位尚未计入。';
+      }
+      return ex && ex.reset ? '含刷新环：' + ex.resetReason : '';
     }
 
     /** Dn 链文本：D3 → D3 → D2 ⇒ 共 18 份 */
@@ -4112,6 +4812,7 @@ window.ICON_DATA = {
       var txt = (chains.length ? chains.join(' ＋ ') : '无链') + body +
                 ' ⇒ 共 ' + dec.total + ' ' + unit;
       if (dec.chains.length && !dec.body) txt += '（不含本体）';
+      if (dec.chains.length === 1) txt += ' · 禁抽摆法未列出';
       return txt;
     }
 
@@ -4188,23 +4889,13 @@ window.ICON_DATA = {
 
           decs.forEach(function (dec) {
             var zones = [];
-            var ex = Chain.extras(dec.chains, 1, wrap);
-
-            // ---- 复制链
-            var copyItems = {};
-            var dn = dnNeed(dec.chains);
-            Object.keys(dn).forEach(function (k) { Zone.add(copyItems, k, dn[k]); });
-            Zone.add(copyItems, 'PHASING_ARC', 1);
-            for (var ti = 0; ti < ex.triggers; ti++) {
-              Zone.add(copyItems, Zone.pickAlt(CFG.TRIGGERS, owned, guar), 1);
+            var optItems = {};
+            var arc = Zone.pickAlt(CFG.ARCS, owned, guar);
+            if (opt.calibrator) {
+              Zone.addCalibCarrier(optItems, owned, guar);
+              Zone.add(optItems, arc);
+              Zone.add(optItems, 'NOLLA');
             }
-            if (ex.reset) Zone.add(copyItems, 'RESET', 1);
-            zones.push(Zone.make('copy', '复制链', copyItems, {
-              note: Chain.note(dec, '份相位') +
-                    (dec.chains.length && !dec.body ? '；本体需用条件法术弃掉' : ''),
-              hint: Chain.hint(dec, ex),
-              wrap: wrap
-            }));
 
             // ---- 额外速度乘数（相位堆太多会把速度乘数压到 0）
             var speedItems = {};
@@ -4225,10 +4916,13 @@ window.ICON_DATA = {
               if (cb.carrier.needTrigger) Zone.add(reqItems, CFG.CARRIER_TRIGGER, 1);
             }
             if (cb.limiter) Zone.add(reqItems, cb.limiter.id, 1);
-            if (dec.chains.length && !dec.body) Zone.add(reqItems, 'IF_HP', 1);
-            zones.push(Zone.make('req', '必需组件', reqItems, {
-              note: (dec.chains.length && !dec.body) ? '条件-血量用来弃掉修正本体' : ''
+            var placed = copyLayout(dec, null, 'PHASING_ARC', Zone.pickAlt(CFG.TRIGGERS, owned, guar),
+              arc, optItems, opt, cb, reqItems, pEff);
+            if (!placed) return;
+            zones.unshift(Zone.make('copy', '复制链', placed.items, {
+              note: Chain.note(dec, '份相位').replace(' · 禁抽摆法未列出', ''), hint: layoutHint(placed)
             }));
+            zones.push(Zone.make('req', '必需组件', reqItems));
 
             // ---- 载荷（必需：用户可选类型，但选哪种都必需）
             if (payload.length) {
@@ -4238,19 +4932,14 @@ window.ICON_DATA = {
             }
 
             // ---- 可选组件（校准器 + 零时）
-            var optItems = {};
             if (opt.calibrator) {
-              Zone.add(optItems, Zone.pickAlt(CFG.ARCS, owned, guar), 1);
-              Zone.add(optItems, 'NOLLA', 1);
-            }
-            if (Object.keys(optItems).length) {
               zones.push(Zone.make('optional', '可选组件', optItems, {
                 optional: true, note: '校准器（瞄准用，可手动瞄准省掉）'
               }));
             }
 
             pushSolution(out, {
-              page: 'phase', combo: cb, pPhys: pPhys, pEff: pEff,
+              page: 'phase', combo: cb, wand: placed.wand, layout: placed, calibrator: !!opt.calibrator, pPhys: pPhys, pEff: pEff,
               dist: dist, error: err, dec: dec, zones: zones,
               wrap: wrap, opt: opt, owned: owned, guar: guar
             });
@@ -4267,22 +4956,128 @@ window.ICON_DATA = {
         if (seen.has(key)) return;
         seen.add(key); uniq.push(s);
       });
-      uniq.sort(opt.sortMode === 'error' ? Score.byError : Score.byWeight);
-      return uniq;
+      return Score.rank(uniq, opt, uniq.length);
     }
 
     return { phase: phase, dnNeed: dnNeed, decomposeCached: decomposeCached };
   })();
 
+  function payloadOrder(payload) {
+    payload = payload || [];
+    if (payload.includes('SWAPPER_PROJECTILE')) {
+      return ['BURST_2'].concat(payload.filter(function (id) {
+        return id !== 'SWAPPER_PROJECTILE' && id !== 'EXPLODING_DEER';
+      }), 'EXPLODING_DEER', 'SWAPPER_PROJECTILE');
+    }
+    if (payload.includes('CASTER_CAST')) return ['CASTER_CAST', 'TELEPORT_PROJECTILE_CLOSER'];
+    if (payload.includes('TRUE_ORBIT')) return ['TRUE_ORBIT', 'ORBIT_LARPA', 'TELEPORT_PROJECTILE_CLOSER'];
+    return payload.slice();
+  }
+
+  function countsOf(order) {
+    var items = {};
+    order.forEach(function (id) { Zone.add(items, id); });
+    return items;
+  }
+
+  // Each multicast spends one draw. Prefer short, already stocked sequences.
+  function topUp(extra, opt, reserved) {
+    if (extra <= 0) return [];
+    var choices = [];
+    for (var q = Math.floor(extra / 3); q >= 0; q--) {
+      var left = extra - q * 3;
+      for (var t = Math.floor(left / 2); t >= 0; t--) {
+        var d = left - t * 2;
+        var ids = Array(q).fill('BURST_4').concat(Array(t).fill('BURST_3'), Array(d).fill('BURST_2'));
+        var items = countsOf(ids), missing = 0;
+        if (reserved) Zone.add(items, 'BURST_2');
+        if (overMaxPerSpell(items, opt.maxPerSpell)) continue;
+        Object.keys(items).forEach(function (id) {
+          missing += Math.max(0, items[id] - ((opt.owned || {})[id] || 0));
+        });
+        choices.push({ids:ids, missing:missing, doubles:d});
+      }
+    }
+    choices.sort(function (a,b) {
+      return a.missing-b.missing || a.ids.length-b.ids.length || a.doubles-b.doubles;
+    });
+    return choices.length ? choices[0].ids : null;
+  }
+
+  function copyLayout(dec, p, target, trigger, arc, calib, opt, combo, req, effective) {
+    var calibrated = !!opt.calibrator;
+    var mult = p && !calibrated ? p.staff : (opt.staffMults || [1])[0];
+    var wand = Tentacle.staffOf(mult);
+    var spec = dec.fixed, wrap = !!opt.wrap, guard = wrap || !!(spec && dec.total === 61);
+    var slime = !!(p && p.slime), chains = dec.chains.length;
+    // The carrier takes one draw. Each pass takes one per chain and one for the original.
+    var draws = (spec ? spec[0] : 1 + (chains + Number(dec.total > 0)) * (wrap ? 2 : 1)) + Number(slime);
+    var initial = calibrated ? (calib.DELAYED_SPELL ? 3 : 1) : wand.draw;
+    var payload = payloadOrder(opt.payload), swap = payload[0] === 'BURST_2';
+    var bursts = topUp(draws - initial, opt, swap);
+    if (!bursts || (calibrated && draws < initial)) return null;
+    var tail = [];
+    if (spec) tail = spec[1].split(' ');
+    else if (dec.total) {
+      if (guard) tail.push('IF_END');
+      dec.chains.forEach(function (chain) {
+        chain.digits.forEach(function (n) { tail.push('DIVIDE_' + n); });
+        tail.push(trigger);
+      });
+      if (!dec.body) tail.push('IF_HP');
+      tail.push(target, 'RESET');
+    }
+    // Excess root draws can repeat a calibrated pair, or apply corrections twice to the same root.
+    var overflow = wand.draw > 1 && !guard && tail.includes('RESET');
+    var duplicate = overflow && calibrated && p && !opt.stopOverflow;
+    var stop = overflow && !duplicate;
+    if (stop) tail.splice(tail.length-1, 0, 'DIVIDE_2');
+    var prefix = guard ? ['IF_HALF'] : [];
+    var order = prefix.slice();
+    if (calibrated) {
+      order.push('NOLLA', arc);
+      order = order.concat(calib.DELAYED_SPELL ? ['DELAYED_SPELL'] :
+        calib.BLACK_HOLE ? ['ADD_DEATH_TRIGGER','BLACK_HOLE'] : ['BLACK_HOLE_DEATH_TRIGGER']);
+    }
+    order = order.concat(bursts);
+    if (p) {
+      var head = ['TENTACLE_TIMER'].concat(payload);
+      // PHASING_ARC multiplies on return. End its recursion before high-speed modifiers.
+      for (var h = 0; h < p.cnt[0]; h++) order.push('PHASING_ARC');
+      if (slime) order.push('SLIMEBALL');
+      else if (p.cnt[0]) order = order.concat(head);
+      Tentacle.SPEED.forEach(function (s, i) {
+        if (i === 0) return;
+        for (var j = 0; j < p.cnt[i]; j++) order.push(s.id);
+      });
+      if (slime || !p.cnt[0]) order = order.concat(head);
+    } else {
+      if (effective > CFG.PHASE.speedZeroAt) order.push('SPEED');
+      if (combo.limiter) order.push(combo.limiter.id);
+      if (req.ADD_DEATH_TRIGGER) order.push('ADD_DEATH_TRIGGER');
+      order.push(req.BLACK_HOLE ? 'BLACK_HOLE' : combo.carrier.id);
+      order = order.concat(payload);
+    }
+    var items = countsOf(prefix.concat(bursts,tail));
+    if (swap) Zone.add(items, 'BURST_2');
+    return {wand:wand, draws:draws, initial:initial, items:items, guard:guard, stop:stop,
+      duplicate:!!duplicate, order:order.concat(tail), note:duplicate ?
+        '余抽会再施放一组触手与载荷。两组独立计算，法力和次数充足时理论距离相同。第二组缺蓝跳牌可能产生不同落点，可勾选「防止重复施放」。' : ''};
+  }
+
+  function layoutHint(layout) {
+    return [layout.guard ? '首次条件间隔须放行。' : '', layout.items.IF_HP ? '血量须高于 25%。' : '',
+      layout.duplicate ? '余抽会重复施放，请核对法力和次数。' : ''].join('');
+  }
+
   /** 统一收尾：合并 need、评分、槽位、超容 */
   function pushSolution(out, s) {
     var need = Zone.flatten(s.zones);
     if (overMaxPerSpell(need, s.opt.maxPerSpell)) return;
-    var score = Score.missingCost(need, s.owned, s.guar, s.opt);
     var slots = Zone.slots(need);
-    var cap = s.staff ? s.staff.cap : 26;
+    var cap = s.wand.cap;
+    if (slots > cap) return;
     s.need = need;
-    s.score = score;
     s.slots = slots;
     s.staffCap = cap;
     s.overCapacity = slots > cap;
@@ -4349,7 +5144,8 @@ window.ICON_DATA = {
                 list.push({ alpha: 1, cnt: cnt.slice(), staff: 1, slime: false, mods: 0 });
                 return;
               }
-              var used = cnt.reduce(function (s, c) { return s + c; }, 0);
+              var used = cnt.reduce(function (s, c) { return s + c; }, Number(sl));
+              if (used > maxMods) return;
               list.push({ alpha: alphaChain(st, sl, cnt), cnt: cnt.slice(),
                           staff: st, slime: sl, mods: used });
             });
@@ -4374,6 +5170,17 @@ window.ICON_DATA = {
       return CFG.STAFFS[0];
     }
 
+    // 每行给出不含黏液球的触手块抽数及载荷之后的槽序。61 的条件起点在整杖首格。
+    // 详见 scripts/analysis/verify_dn_templates.js。多重卡自己也占一抽。
+    var fixed = {
+      32: [4, 'DIVIDE_10 DIVIDE_3 ADD_TRIGGER ADD_TRIGGER FLY_UPWARDS ADD_TRIGGER'],
+      33: [5, 'TAU ADD_TRIGGER DIVIDE_10 TAU ADD_TRIGGER FLY_UPWARDS ADD_TRIGGER'],
+      36: [6, 'TAU TAU ADD_TRIGGER DIVIDE_10 TAU ADD_TRIGGER FLY_UPWARDS ADD_TRIGGER'],
+      37: [3, 'TAU TAU DIVIDE_3 DIVIDE_4 ADD_TRIGGER FLY_UPWARDS ADD_TRIGGER'],
+      45: [5, 'DIVIDE_10 DIVIDE_4 ADD_TRIGGER ADD_TRIGGER TAU ADD_TRIGGER FLY_UPWARDS TAU'],
+      46: [4, 'TAU ADD_TRIGGER DIVIDE_4 DIVIDE_10 ADD_TRIGGER FLY_UPWARDS ADD_TRIGGER'],
+      61: [6, 'ADD_TRIGGER IF_END DIVIDE_10 DIVIDE_3 ADD_TRIGGER IF_HP FLY_UPWARDS RESET']
+    };
     /**
      * 触手页求解
      *   d = 7.92 × 1.2^n × α
@@ -4384,7 +5191,7 @@ window.ICON_DATA = {
       var D = opt.distance;
       var tol = opt.tolerance || 0;
       var Nmax = opt.maxUpDown != null ? opt.maxUpDown : 100;
-      var maxMods = opt.maxSpeedMods != null ? opt.maxSpeedMods : 5;
+      var maxMods = opt.maxSpeedMods != null ? opt.maxSpeedMods : 4;
       var wrap = !!opt.wrap;
       var calibrator = !!opt.calibrator;
       var owned = opt.owned || {};
@@ -4392,6 +5199,10 @@ window.ICON_DATA = {
       var payload = opt.payload || [];
       var maxChains = opt.multiChain ? 2 : 1;
       var flyId = Zone.pickAlt(CFG.FLY, owned, guar);
+      var canPlace = calibrator && !wrap && payload.length === 2 &&
+        CFG.PAYLOADS.grab.every(function (id) { return payload.indexOf(id) >= 0; });
+      var arc = Zone.pickAlt(CFG.ARCS, owned, guar);
+      var trigger = Zone.pickAlt(CFG.TRIGGERS, owned, guar);
       var out = [];
 
       var list = pool(maxMods, calibrator, opt.staffMults);
@@ -4427,26 +5238,28 @@ window.ICON_DATA = {
           var decs = (nPhys > 0)
             ? Solve.decomposeCached(nPhys, { allowBody: opt.allowBody !== false, maxChains: maxChains })
             : [{ chains: [], body: false, total: 0 }];
+          if (canPlace && opt.fixedTemplates && opt.allowBody !== false && fixed[nPhys]) {
+            // 不修改数学分解缓存。模板本体及禁抽方式由具体槽序决定。
+            decs = decs.concat({ chains: [], total: nPhys, fixed: fixed[nPhys] });
+          }
           if (!decs.length) continue;
 
           for (var di = 0; di < decs.length; di++) {
             var dec = decs[di];
             var zones = [];
-            var ex = Chain.extras(dec.chains, 1, wrap);
-
-            // ---- 复制链
-            var copyItems = {};
-            var dn = Solve.dnNeed(dec.chains);
-            Object.keys(dn).forEach(function (k2) { Zone.add(copyItems, k2, dn[k2]); });
-            if (nPhys > 0) Zone.add(copyItems, flyId, 1);
-            for (var ti = 0; ti < ex.triggers; ti++) {
-              Zone.add(copyItems, Zone.pickAlt(CFG.TRIGGERS, owned, guar), 1);
+            var optItems = {};
+            if (calibrator) {
+              if (dec.fixed) Zone.addDeathTrigger(optItems, owned, guar);
+              else Zone.addCalibCarrier(optItems, owned, guar);
+              Zone.add(optItems, arc);
+              Zone.add(optItems, 'NOLLA');
             }
-            if (ex.reset) Zone.add(copyItems, 'RESET', 1);
-            zones.push(Zone.make('copy', '复制链', copyItems, {
-              note: Chain.note(dec, '份上/下飞') +
-                    (dec.chains.length && !dec.body ? '；本体需用条件法术弃掉' : ''),
-              hint: Chain.hint(dec, ex)
+            var placed = copyLayout(dec, p, flyId, trigger, arc, optItems, opt);
+            if (!placed) continue;
+            zones.push(Zone.make('copy', '复制链', placed.items, {
+              note: dec.fixed ? '固定模板 · ' + nPhys + ' 份上飞' :
+                Chain.note(dec, '份上/下飞').replace(' · 禁抽摆法未列出', ''),
+              hint: layoutHint(placed)
             }));
 
             // ---- 额外速度乘数
@@ -4462,17 +5275,7 @@ window.ICON_DATA = {
             // ---- 必需组件（载体 + 回绕用的条件法术）
             var reqItems = {};
             Zone.add(reqItems, 'TENTACLE_TIMER', 1);
-            if (dec.chains.length && !dec.body) Zone.add(reqItems, 'IF_HP', 1);
-            if (wrap) {
-              Zone.add(reqItems, 'IF_HALF', 1);
-              Zone.add(reqItems, 'IF_END', 1);
-            }
-            var reqNote = [];
-            if (dec.chains.length && !dec.body) reqNote.push('条件-血量用来弃掉修正本体');
-            if (wrap) reqNote.push('条件-间隔 / 条件-结束让校准器与速度修正只释放一次');
-            zones.push(Zone.make('req', '必需组件', reqItems, {
-              note: reqNote.join('；')
-            }));
+            zones.push(Zone.make('req', '必需组件', reqItems));
 
             // ---- 载荷（必需：用户可选类型，但选哪种都必需）
             if (payload.length) {
@@ -4482,12 +5285,6 @@ window.ICON_DATA = {
             }
 
             // ---- 可选组件（校准器 + 零时）
-            var optItems = {};
-            if (calibrator) {
-              Zone.addCalibCarrier(optItems, owned, guar);
-              Zone.add(optItems, Zone.pickAlt(CFG.ARCS, owned, guar), 1);
-              Zone.add(optItems, 'NOLLA', 1);
-            }
             if (Object.keys(optItems).length) {
               zones.push(Zone.make('optional', '可选组件', optItems, {
                 optional: true,
@@ -4500,7 +5297,7 @@ window.ICON_DATA = {
               staffMult: p.staff, staff: calibrator ? null : staffOf(p.staff),
               slime: p.slime, cnt: p.cnt.slice(),
               dist: d, error: err, dec: dec, zones: zones,
-              calibrator: calibrator, wrap: wrap, opt: opt,
+              calibrator: calibrator, wrap: wrap, opt: opt, layout: placed, wand: placed.wand,
               owned: owned, guar: guar
             };
             pushSolution(out, sol);
@@ -4509,8 +5306,7 @@ window.ICON_DATA = {
       }
 
       var uniq = dedupe(out);
-      uniq.sort(opt.sortMode === 'error' ? Score.byError : Score.byWeight);
-      return uniq.slice(0, opt.limit || 2000);
+      return Score.rank(uniq, opt, opt.limit || 2000);
     }
 
     return { solve: solve, pool: pool, alphaChain: alphaChain,
@@ -4577,15 +5373,18 @@ window.ICON_DATA = {
     function enumCarrier(car, opt) {
       var plans = [];
       var cnt = new Array(SPEED.length + TIME.length).fill(0);
-      var maxSpeed = opt.maxSpeedMods != null ? opt.maxSpeedMods : 5;
-      var maxTotal = opt.maxCorrections != null ? opt.maxCorrections : 8;
-      var staffs = opt.staffs || [1, 1.25, 1.5];
+      var maxSpeed = opt.maxSpeedMods != null ? opt.maxSpeedMods : 4;
+      var maxTotal = opt.maxCorrections != null ? opt.maxCorrections : 6;
+      // 闪电弹在黑洞的失效触发块内，杖速只作用于外层黑洞。
+      var staffs = car.key === 'lt' ? [1] : Array.from(new Set(opt.staffs || [1, 1.25, 1.5]));
       var slimes = [false, true];
 
       (function walk(idx, left, usedSpeed) {
         if (idx === SPEED.length + TIME.length) {
           staffs.forEach(function (st) {
             slimes.forEach(function (sl) {
+              var corr = cnt.reduce(function (s, c) { return s + c; }, Number(sl));
+              if (sl && (usedSpeed >= maxSpeed || corr > maxTotal)) return;
               var harmIdx = SPEED.length + 1;
               var T = car.baseT + 75 * cnt[SPEED.length] +
                       (car.key === 'lt' ? 281 : 280) * cnt[harmIdx] - 42 * cnt[SPEED.length + 2];
@@ -4597,8 +5396,8 @@ window.ICON_DATA = {
               var v0eff = car.v0 * alpha;
               var nGrad = cnt[1];
               var d = dist(car, v0eff, nGrad, T);
-              var corr = cnt.reduce(function (s, c) { return s + c; }, 0);
-              var p = { carrier: car, cnt: cnt.slice(), staff: st, slime: sl,
+
+              var p = { carrier: car, cnt: cnt.slice(), staff: st, slime: sl, speedCards: usedSpeed + Number(sl),
                         T: T, alpha: alpha, v0eff: v0eff, d: d, corr: corr,
                         nGrad: nGrad, tvar: car.tvar };
               if (car.tvar > 0) {
@@ -4622,6 +5421,87 @@ window.ICON_DATA = {
       return plans;
     }
 
+    // Seven illustrated UBK configurations and two separately labelled variants.
+    // Per block: speed before staff, accelerating shots and lifetime delta.
+    // Optional sixth field is the extra mana per cast measured with a zero-use placeholder.
+    var templates = [
+      ['UBK NG ①', 1.5, 'IF_HALF BLACK_HOLE_DEATH_TRIGGER BURST_3 ADD_DEATH_TRIGGER LIGHTNING PAY IF_END LIFETIME ADD_TRIGGER ACCELERATING_SHOT LINE_ARC RESET',
+        [0.1024,2,75,0.1024,2,75], 'BURST_2 BLOODLUST EXPLODING_DEER SWAPPER_PROJECTILE'],
+      ['UBK NG ②', 1.5, 'ADD_TRIGGER SPEED KANTELE_A ADD_TIMER IF_HALF LIFETIME LINE_ARC BLOOD_MAGIC BLACK_HOLE_DEATH_TRIGGER BURST_4 ADD_DEATH_TRIGGER LIGHTNING PAY IF_END RESET',
+        [6.25,0,300,6.25,0,75], 'BURST_2 BLOODLUST SWAPPER_PROJECTILE EXPLODING_DEER', 100],
+      ['UBK NG ③', 1.5, 'IF_HALF BLACK_HOLE_DEATH_TRIGGER BURST_2 ADD_DEATH_TRIGGER LIGHTNING PAY ADD_TRIGGER LIFETIME ACCELERATING_SHOT IF_END LINE_ARC SPEED RESET',
+        [2,1,75,0.8,1,75], 'BURST_2 BLOODLUST EXPLODING_DEER SWAPPER_PROJECTILE'],
+      ['UBK NG+ ①', 1.25, 'BURST_2 ADD_TIMER SPEED LINE_ARC IF_HALF LIFETIME BLOOD_MAGIC BLACK_HOLE_DEATH_TRIGGER BURST_4 ADD_DEATH_TRIGGER LIGHTNING PAY IF_END RESET',
+        [6.25,0,150,6.25,0,75], 'BLOODLUST BURST_2 EXPLODING_DEER SWAPPER_PROJECTILE', 100],
+      ['UBK NG+ ②', 1.5, 'IF_HALF ACCELERATING_SHOT BLACK_HOLE_DEATH_TRIGGER BURST_3 ADD_DEATH_TRIGGER LIGHTNING PAY ADD_TRIGGER SPEED IF_END BLOOD_MAGIC LINE_ARC LIFETIME RESET',
+        [0.32,1,75,6.25,0,75], 'BURST_2 BLOODLUST EXPLODING_DEER SWAPPER_PROJECTILE', 200],
+      ['UBK NG+ ③', 1.5, 'IF_HALF BLACK_HOLE_DEATH_TRIGGER BURST_3 ADD_DEATH_TRIGGER LIGHTNING PAY EXPLOSIVE_PROJECTILE IF_END LINE_ARC LIFETIME ADD_TRIGGER ACCELERATING_SHOT RESET',
+        [0.1024,2,75,0.0768,2,75], 'BLOODLUST BURST_2 SWAPPER_PROJECTILE EXPLODING_DEER'],
+      ['UBK NG+ ④', 1.5, 'IF_HALF BLACK_HOLE_DEATH_TRIGGER BURST_4 HEAVY_SHOT ADD_DEATH_TRIGGER LIGHTNING PAY ADD_TRIGGER IF_END ADD_TIMER ACCELERATING_SHOT HORIZONTAL_ARC BLOOD_MAGIC LIFETIME RESET',
+        [0.1024,2,75,0.0098304,3,75], 'BLOODLUST BURST_2 EXPLODING_DEER SWAPPER_PROJECTILE', 200],
+      ['衍生 NG · 双渐', 1.5, 'IF_HALF BLACK_HOLE_DEATH_TRIGGER BURST_2 ADD_DEATH_TRIGGER LIGHTNING PAY ADD_TRIGGER LIFETIME SPEED IF_END LINE_ARC ACCELERATING_SHOT RESET',
+        [0.256,2,75,0.8,1,75], 'BURST_2 BLOODLUST EXPLODING_DEER SWAPPER_PROJECTILE'],
+      ['衍生 NG+ · 蓝拳', 1.5, 'IF_HALF LIGHT_SHOT BLACK_HOLE_DEATH_TRIGGER BURST_3 ADD_DEATH_TRIGGER LIGHTNING PAY ADD_TRIGGER SPEED IF_END BLOOD_MAGIC LINE_ARC LIFETIME RESET',
+        [7.5,0,75,6.25,0,75], 'BURST_2 BLOODLUST EXPLODING_DEER SWAPPER_PROJECTILE', 200]
+    ];
+
+    // The article also lists both one-draw wands for NG+ ②. Supply a second root draw for the refresh.
+    [1, 1.25].forEach(function (mult) {
+      var source = templates[4];
+      templates.push([source[0] + ' · 补抽', mult, 'BURST_2 ' + source[2], source[3], source[4], source[5]]);
+    });
+
+    function effect(car, staff, tuple, i) {
+      var T = car.baseT + tuple[i+2], v = car.v0 * staff * tuple[i], grad = tuple[i+1];
+      return {carrier:car, staff:staff, T:T, nGrad:grad, alpha:staff*tuple[i], v0eff:v,
+        d:dist(car,v,grad,T), dLo:dist(car,v,grad,T-car.tvar), dHi:dist(car,v,grad,T+car.tvar)};
+    }
+
+    // Limits count physical speed and lifetime cards in the entire wand, including payloads.
+    function correctionCounts(items) {
+      var speed = SPEED.reduce(function (n,x) { return n+(items[x.id]||0); },items.SLIMEBALL||0);
+      return {speed:speed, total:TIME.reduce(function (n,x) { return n+(items[x.id]||0); },speed)};
+    }
+
+    function fitsCorrections(opt, speed, total) {
+      return speed <= (opt.maxSpeedMods == null ? 4 : opt.maxSpeedMods) &&
+             total <= (opt.maxCorrections == null ? 6 : opt.maxCorrections);
+    }
+
+    function addTemplates(best, opt, bhMin, payload) {
+      if (!opt.classic || !payload.length) return;
+      templates.forEach(function (row) {
+        var staff = Tentacle.staffOf(row[1]);
+        if (opt.staffs && !opt.staffs.includes(staff.mult)) return;
+        var a = effect(CARRIERS.bh, staff.mult, row[3], 0), b = effect(CARRIERS.lt, 1, row[3], 3);
+        var distance = a.d+b.d, error = Math.abs(distance-opt.distance);
+        if (error > (opt.tolerance||0) || a.d < bhMin ||
+            (opt.limitLtSag !== false && b.T-b.carrier.baseT > CFG.LT_MAX_TIME_UP)) return;
+        var swap = payload.includes('SWAPPER_PROJECTILE');
+        var pay = swap ? row[4].split(' ') : payloadOrder(payload);
+        var pattern = row[2];
+        if (row[0].startsWith('衍生')) {
+          pattern = pattern.replace('LINE_ARC', Zone.pickAlt(CFG.ARCS,opt.owned||{},opt.guaranteed||{}));
+          if (opt.maxPerSpell !== 1 && Zone.addDeathTrigger({},opt.owned||{},opt.guaranteed||{}).BLACK_HOLE)
+            pattern = pattern.replace('BLACK_HOLE_DEATH_TRIGGER','ADD_DEATH_TRIGGER BLACK_HOLE');
+        }
+        function addPattern(text, exhausted) {
+          var parts = text.split(' PAY '), before = parts[0].split(' '), after = parts[1].split(' ');
+          var order = before.concat(pay, after), items = countsOf(before.concat(after));
+          var need = countsOf(order), corrections = correctionCounts(need);
+          if (!fitsCorrections(opt, corrections.speed, corrections.total)) return;
+          if (order.length > staff.cap || overMaxPerSpell(need,opt.maxPerSpell)) return;
+          best.push({classic:row[0],bh:a,lt:b,dist:distance,error:error,owned:opt.owned||{},guar:opt.guaranteed||{},
+            need:need, zones:[Zone.make('template','模板实卡',items,{note:'黑洞与闪电弹共用修正。按实际槽位收集。'}),
+              Zone.make('payload','载荷',countsOf(pay),{note:swap?'按模板使用嗜血和鹿诱饵。':'按所选载荷改排。'})],
+            layout:{order:order,exhausted:exhausted,spentManaDelta:row[5],guard:true,note:'黑洞寿命波动下，模型总距离约 ' +
+              Math.round(a.dLo+b.d) + '–' + Math.round(a.dHi+b.d) + ' px。'}});
+        }
+        addPattern(pattern, null);
+        if (pattern.includes('BLOOD_MAGIC')) addPattern(pattern.replace('BLOOD_MAGIC','HEAL_BULLET'), 'HEAL_BULLET');
+      });
+    }
+
     /**
      * 黑闪页求解：黑洞 + 闪电弹 双载体，距离之和逼近目标
      *   两者都必须搭配「追加失效触发」才能作为载体 / 释放载荷。
@@ -4634,18 +5514,72 @@ window.ICON_DATA = {
       var guar = opt.guaranteed || {};
       var payload = opt.payload || [];
       var bhMin = opt.bhMinDist != null ? opt.bhMinDist : CFG.BH_MIN_DIST;
-      var out = [];
-
-      var bh = enumCarrier(CARRIERS.bh, opt);
+      var bh = opt.classic === 'only' ? [] : enumCarrier(CARRIERS.bh, opt);
       var lt = enumCarrier(CARRIERS.lt, opt);
       var ltD = lt.map(function (p) { return p.d; });
 
       var cap = opt.limit || 3000;
+      var best = [], cache = new Map(), last = null;
+      var compare = opt.sortMode === 'error' ? Score.byError : Score.byWeight;
+      var mods = SPEED.concat(TIME);
+      var fixed = { LIGHTNING: 1, ADD_DEATH_TRIGGER: 1 };
+      var nativeHole = opt.maxPerSpell === 1 || !!owned.BLACK_HOLE_DEATH_TRIGGER;
+      if (nativeHole) Zone.add(fixed, 'BLACK_HOLE_DEATH_TRIGGER');
+      else { Zone.add(fixed, 'BLACK_HOLE'); Zone.add(fixed, CFG.CARRIER_TRIGGER); }
+      var payOrder = payloadOrder(payload);
+      payOrder.forEach(function (id) { Zone.add(fixed, id, 1); });
+      var fixedCorr = correctionCounts(fixed), fixedSlots = Zone.slots(fixed);
+      if (overMaxPerSpell(fixed, opt.maxPerSpell)) bh = [];
+
+      // 每批与已有前 K 合并，稳定排序保持同分候选的遍历顺序。
+      function flush() {
+        best.sort(compare);
+        if (best.length >= cap) {
+          best.length = cap;
+          last = best[cap-1];
+        }
+      }
+
+      function addPair(a, b, total, err) {
+        if (last && opt.sortMode === 'error' && err > last.error) return;
+        if (!fitsCorrections(opt, a.speedCards + b.speedCards + fixedCorr.speed,
+            a.corr + b.corr + fixedCorr.total)) return;
+        var slime = Number(a.slime) + Number(b.slime);
+        var counts = [], key;
+        for (var k = 0; k < mods.length; k++) {
+          var n = a.cnt[k] + b.cnt[k];
+          if (opt.maxPerSpell && n + (fixed[mods[k].id] || 0) > opt.maxPerSpell) return;
+          counts.push(n);
+        }
+        if (opt.maxPerSpell && slime + (fixed.SLIMEBALL || 0) > opt.maxPerSpell) return;
+        var doubles = Number(a.slime && a.staff !== 1.5) + Number(b.slime);
+        if (opt.maxPerSpell && doubles + (fixed.BURST_2 || 0) > opt.maxPerSpell) return;
+        if (fixedSlots + a.corr + b.corr + doubles > CFG.STAFF_CAP[a.staff]) return;
+        key = counts.join(',') + '|' + slime + '|' + doubles;
+        var entry = cache.get(key);
+        if (entry === undefined) {
+          var need = Object.assign({}, fixed);
+          for (k = 0; k < mods.length; k++) if (counts[k]) Zone.add(need, mods[k].id, counts[k]);
+          if (slime) Zone.add(need, 'SLIMEBALL', slime);
+          if (doubles) Zone.add(need, 'BURST_2', doubles);
+          var score = Score.rankKey(need, opt, last ? last.score.sum : Infinity);
+          // 第 K 名的分数只会变好，按下界排除的清单无需重新评估。
+          entry = score ? { need:need, score:score } : null;
+          if (cache.size >= 32768) cache.clear();
+          cache.set(key, entry);
+        }
+        if (!entry) return;
+        var s = { bh:a, lt:b, dist:total, error:err, need:entry.need, score:entry.score, owned:owned, guar:guar };
+        if (last && compare(s, last) >= 0) return;
+        best.push(s);
+        if (best.length >= (last ? cap + 1024 : cap)) flush();
+      }
+
       for (var i = 0; i < bh.length; i++) {
         var a = bh[i];
         if (bhMin && a.d < bhMin) continue;          // 黑洞必须飞出加载区
         var need = D - a.d;
-        if (need < 0) break;
+        if (need < -tol) break;
         var lo = lowerBound(ltD, need - tol);
         for (var j = lo; j < lt.length && ltD[j] <= need + tol; j++) {
           var b = lt[j];
@@ -4653,56 +5587,51 @@ window.ICON_DATA = {
           var err = Math.abs(total - D);
           if (err > tol) continue;
 
-          // ---- 黑洞部分
-          var bhItems = {};
-          Zone.add(bhItems, CARRIERS.bh.id, 1);
-          Zone.add(bhItems, CFG.CARRIER_TRIGGER, 1);
-          SPEED.forEach(function (f, k) { if (a.cnt[k]) Zone.add(bhItems, f.id, a.cnt[k]); });
-          TIME.forEach(function (f, k) { if (a.cnt[SPEED.length + k]) Zone.add(bhItems, f.id, a.cnt[SPEED.length + k]); });
-          if (a.slime) Zone.add(bhItems, 'SLIMEBALL', 1);
-
-          // ---- 闪电弹部分
-          var ltItems = {};
-          Zone.add(ltItems, CARRIERS.lt.id, 1);
-          Zone.add(ltItems, CFG.CARRIER_TRIGGER, 1);
-          SPEED.forEach(function (f, k) { if (b.cnt[k]) Zone.add(ltItems, f.id, b.cnt[k]); });
-          TIME.forEach(function (f, k) { if (b.cnt[SPEED.length + k]) Zone.add(ltItems, f.id, b.cnt[SPEED.length + k]); });
-          if (b.slime) Zone.add(ltItems, 'SLIMEBALL', 1);
-
-          var zones = [
-            Zone.make('bh', '必需 · 黑洞修正', bhItems,
-              { note: '黑洞先把载荷送出加载区（≥ ' + CFG.BH_MIN_DIST + ' px）' }),
-            Zone.make('lt', '必需 · 闪电弹修正', ltItems,
-              { note: '闪电弹接力飞完剩下的距离并释放载荷' })
-          ];
-
-          // ---- 载荷（必需：用户可选类型，但选哪种都必需）
-          if (payload.length) {
-            var pItems = {};
-            payload.forEach(function (id) { Zone.add(pItems, id, 1); });
-            zones.push(Zone.make('payload', '载荷', pItems));
-          }
-
-          // 黑洞存在时间随机（±tvar 帧）导致的距离区间
-          var rLo = total, rHi = total;
-          if (a.dLo != null) { rLo = a.dLo + b.d; rHi = a.dHi + b.d; }
-          var sol = {
-            page: 'blackflash', bh: a, lt: b, dist: total, error: err,
-            rangeLo: rLo, rangeHi: rHi,
-            staffMult: a.staff, staff: Tentacle.staffOf(a.staff),
-            zones: zones, opt: opt, owned: owned, guar: guar
-          };
-          pushSolution(out, sol);
-          if (out.length >= cap * 4) break;
+          addPair(a, b, total, err);
         }
       }
-
-      var uniq = dedupe(out, function (s) {
-        return s.bh.cnt.join(',') + '|' + s.bh.staff + s.bh.slime + '|' +
-               s.lt.cnt.join(',') + '|' + s.lt.staff + s.lt.slime;
+      flush();
+      addTemplates(best, opt, bhMin, payload);
+      function carrierOrder(x) {
+        var ids = [];
+        if (x.slime) {
+          if (x.staff !== 1.5) ids.push('BURST_2');
+          ids.push('SLIMEBALL');
+        }
+        mods.forEach(function (f,i) {
+          for (var j = 0; j < x.cnt[i]; j++) ids.push(f.id);
+        });
+        if (nativeHole && x.carrier.key === 'bh') return ids.concat('BLACK_HOLE_DEATH_TRIGGER');
+        return ids.concat(CFG.CARRIER_TRIGGER, x.carrier.id);
+      }
+      best.forEach(function (s) {
+        s.page = 'blackflash';
+        s.corrections = correctionCounts(s.need);
+        s.opt = opt;
+        s.rangeLo = s.bh.dLo + s.lt.d;
+        s.rangeHi = s.bh.dHi + s.lt.d;
+        s.staffMult = s.bh.staff;
+        s.staff = Tentacle.staffOf(s.staffMult);
+        s.wand = s.staff;
+        s.slots = Zone.slots(s.need);
+        s.staffCap = s.staff ? s.staff.cap : 26;
+        s.overCapacity = s.slots > s.staffCap;
+        if (s.classic) return;
+        var outer = carrierOrder(s.bh), inner = carrierOrder(s.lt);
+        s.layout = {order:outer.concat(inner, payOrder)};
+        s.zones = [
+          Zone.make('bh', '必需 · 黑洞修正', countsOf(outer),
+            { note: bhMin ? '黑洞先把载荷送出加载区（≥ ' + bhMin + ' px）' : '' }),
+          Zone.make('lt', '必需 · 闪电弹修正', countsOf(inner),
+            { note: '闪电弹在触发块内飞行，不受法杖速度倍率影响。' })
+        ];
+        if (payload.length) {
+          var pItems = countsOf(payOrder);
+          s.zones.push(Zone.make('payload', '载荷', pItems));
+        }
       });
-      uniq.sort(opt.sortMode === 'error' ? Score.byError : Score.byWeight);
-      return uniq.slice(0, cap);
+      // The top-K cap applies to direct enumeration. Keep every matching template in its actual score order.
+      return Score.rank(best, opt, best.length);
     }
 
     return { solve: solve, dist: dist, alphaChain: alphaChain,
@@ -4716,10 +5645,13 @@ window.ICON_DATA = {
     /** 分区 → 带缺口信息的条目 */
     function blocks(sol, owned, guar) {
       owned = owned || {}; guar = guar || {};
+      var remaining = Object.assign({}, owned);
+      Object.keys(guar).forEach(function (id) { remaining[id] = available(id, owned, guar); });
       return (sol.zones || []).map(function (z) {
         var items = Object.keys(z.items).map(function (id) {
           var n = z.items[id];
-          var o = guar[id] ? n : (owned[id] || 0);
+          var o = Math.min(n, remaining[id] || 0);
+          remaining[id] = (remaining[id] || 0) - o;
           var lack = Math.max(0, n - o);
           return {
             id: id, need: n, owned: o, lack: lack, noName: true,
@@ -4756,39 +5688,22 @@ window.ICON_DATA = {
   function overMaxPerSpell(need, maxPerSpell) {
     if (!maxPerSpell) return false;
     for (var k in need) {
-      if (Object.prototype.hasOwnProperty.call(need, k) && need[k] > maxPerSpell) return true;
+      if (Object.prototype.hasOwnProperty.call(need, k) && !/^DIVIDE_/.test(k) && need[k] > maxPerSpell) return true;
     }
     return false;
   }
 
 
   /* ==========================================================================
-   * Plan —— 搜索策略建议（口径 v7.2，docs/权重口径评估.md §12）
-   *
-   * 单位：1 = 直线穿过 1 个 chunk（512 px）空隙地形的时间。
-   * 每个「session」= 把一处地点走一遍：
-   *   圣山一轮  = 6 座（层 0/1/2/2/3/4，每座 50.5% 法术店 / 49.5% 法杖店）+ 1 眼睛房间
-   *   繁茂一轮  = 只搜上块 42 chunk
-   *   地狱一轮  = 86 chunk（2 chunk 宽 × 43 高）
-   *
-   * ⚠️ 主世界 7 座圣山已搜完 → 第一次进圣山/繁茂就要跨一次平行世界（113.2）。
-   *    一趟平行世界同时补满圣山与繁茂，所以「开世界次数」按两者轮数的较大者算（Score.zoneTimes）。
-   *
-   * 四种策略：
-   *   greedy      —— **按法术分配**：每个缺失法术派到「每单位时间出得最多」的刷点，
-   *                  同一刷点内用 3-范数聚合轮数。这是可行方案里的最优解（与 S 值同一套算式）。
-   *   holy_first  —— 硬性优先：圣山能出的一律先在圣山刷，剩下的才轮到繁茂、地狱。
-   *   fungi_first —— 硬性优先：2/3/4 级先交给繁茂，剩下的给圣山、地狱。
-   *   hell_first  —— 硬性优先：10 级先交给地狱，剩下的给圣山、繁茂。
-   * 三种固定顺序都只在「该区域根本出不了这个法术」时才往下传，所以通常劣于 greedy——
-   * 它们的用处是当对照基线，说明「为什么值得按法术分开刷」。
+   * Plan —— 用相同的区域产出与库存规则对照三种固定优先顺序和精确分配。
+   * 圣山含眼睛房间。繁茂以上区为基准，下区可补足缺口。地狱无需跨界。
    * ========================================================================== */
   var Plan = (function () {
     var ZONES = ['holy', 'fungi', 'hell'];
     var ZONE_CN = { holy: '圣山', fungi: '繁茂', hell: '地狱' };
     var ZONE_EN = { holy: 'holy', fungi: 'fungi', hell: 'hell' };
 
-    // 单轮耗时直接从 CFG.ZONES 取（随玩家模式变化）
+    // 单轮权重直接从 CFG.ZONES 取（随玩家模式变化）
     function sess(z) {
       var found = null;
       CFG.ZONES.forEach(function (x) { if (x.key === z) found = x; });
@@ -4813,8 +5728,9 @@ window.ICON_DATA = {
       2: { 0: 3.1, 1: 20.4, 2: 40.7, 3: 46.9, 4: 53.6, 5: 42.7, 6: 24.4, 10: 6.8 },
       3: { 0: 3.0, 1: 5.3, 2: 6.3, 3: 5.4, 4: 4.2, 5: 3.8, 6: 3.5, 10: 1.0 }
     };
-    // 51 个法术的类型索引（0 投射物 / 1 静态 / 2 修正 / 3 多重施法 / 4 材料 / 5 其他 / 6 功能 / 7 被动）
+    // 法术类型索引（0 投射物 / 1 静态 / 2 修正 / 3 多重施法 / 4 材料 / 5 其他 / 6 功能 / 7 被动）
     var TYPE_OF = {
+      HEAL_BULLET: 0, BURST_2: 3, BURST_3: 3, BURST_4: 3, BLOODLUST: 2, BLOOD_MAGIC: 6, KANTELE_A: 5,
       LIGHT_SHOT: 2, SPEED: 2, ACCELERATING_SHOT: 2, DECELERATING_SHOT: 2, EXPLOSIVE_PROJECTILE: 2, HEAVY_SHOT: 2,
       FIZZLE: 2, PHASING_ARC: 2, SINEWAVE: 2, CHAOTIC_ARC: 2, LIFETIME: 2, LIFETIME_DOWN: 2,
       ZERO_DAMAGE: 2, FLY_UPWARDS: 2, FLY_DOWNWARDS: 2, TENTACLE_TIMER: 0, BLACK_HOLE: 0, BLACK_HOLE_DEATH_TRIGGER: 0,
@@ -4832,7 +5748,9 @@ window.ICON_DATA = {
     /** 法杖渠道：先按类型过滤，再按等级权重 */
     function pWand(id, m) {
       var ty = TYPE_OF[id];
-      if (ty === undefined || ty > 3) return 0;
+      // 所建模的圣山与繁茂通用生成器只把静态投射物放进永久施放槽。
+      // 矿场 level_1_wand.lua 的普通槽特例不属于这些来源。
+      if (ty === undefined || ty === 1 || ty > 3) return 0;
       var den = TIER_W_TYPE[ty] && TIER_W_TYPE[ty][m];
       if (!den) return 0;
       return pShop(id, m) * TIER_W_ALL[m] / den;
@@ -4879,12 +5797,7 @@ window.ICON_DATA = {
       hell_first:  ['hell', 'holy', 'fungi']
     };
 
-    /**
-     * 给一组缺口，返回最佳策略。
-     * label 形如 `hell_first` 或 `greedy:fungi`
-     *   —— greedy 时冒号后是**耗时占比最大的刷点**（不是第一步），它才回答「这个配方主要耗在哪」。
-     */
-    function best(items) {
+    function best(items, allocation) {
       if (!items || !items.length) return null;
       var cand = [];
       Object.keys(ORDERS).forEach(function (k) {
@@ -4892,30 +5805,29 @@ window.ICON_DATA = {
         cand.push({ key: k, label: k, total: r.total, done: r.done });
       });
 
-      // greedy = 按法术分配（与 S 值同一套算式：3-范数 + 共享换世界成本）
-      var g = Score.assignZones(items);
+      var g = allocation || Score.assignZones(items);
       var dom = null, domT = -1, first = null;
       CFG.ZONES.forEach(function (z, gi) {
         if (g.stages[gi] > domT) { domT = g.stages[gi]; dom = z.key; }
         if (first === null && g.rounds[gi] > 1e-9) first = z.key;
       });
-      cand.push({ key: 'greedy', label: 'greedy' + (dom ? ':' + ZONE_EN[dom] : ''),
+      cand.push({ key: 'exact', label: 'exact' + (dom ? ':' + ZONE_EN[dom] : ''),
                   total: g.total, done: true, zone: dom, first: first,
-                  stages: g.stages, rounds: g.rounds, hops: g.hops });
+                  stages: g.stages, rounds: g.rounds, hops: g.hops, lowerVisits: g.lowerVisits });
 
-      // 平手时优先 greedy（它带区域明细，信息更多；固定顺序在这种退化为同一分配时会打平）
+      // 平手时保留带刷点明细的精确解。
       cand.sort(function (a, b) {
         var d = a.total - b.total;
         if (Math.abs(d) > 1e-9) return d;
-        if (a.key === 'greedy') return -1;
-        if (b.key === 'greedy') return 1;
+        if (a.key === 'exact') return -1;
+        if (b.key === 'exact') return 1;
         return 0;
       });
       var top = cand[0];
       top.all = cand;
       top.zoneCN = top.zone ? ZONE_CN[top.zone] : null;
       top.firstCN = top.first ? ZONE_CN[top.first] : null;
-      // 区域明细（弹窗用）：按耗时降序
+      // 区域明细（弹窗用）：按分数降序
       if (top.stages) {
         top.zoneDetail = CFG.ZONES.map(function (z, gi) {
           return { key: z.key, label: z.label, time: top.stages[gi], rounds: top.rounds[gi] };
@@ -4925,7 +5837,22 @@ window.ICON_DATA = {
       return top;
     }
 
-    return { best: best, yields: yields, sess: sess, ZONE_CN: ZONE_CN };
+    // 地狱正常标价。只统计当前分配中实际缺少、计划购买的份数。
+    function hellBudget(detail, byId) {
+      var gold = 0, pieces = 0, lines = [];
+      detail.forEach(function (d) {
+        if (d.zone !== 'hell' || !(d.lack > 0)) return;
+        var raw = byId[d.id] && byId[d.id].price;
+        var price = raw == null || raw === '' || !Number.isFinite(Number(raw)) ? NaN :
+          50 * Math.floor((70000 + 3 * Number(raw)) / 100);
+        lines.push({id:d.id, count:d.lack, gold:d.lack * price});
+        gold += d.lack * price;
+        pieces += d.lack;
+      });
+      return { pieces: pieces, gold: gold, mines: Math.ceil(gold / 250000), lines: lines };
+    }
+
+    return { best: best, yields: yields, sess: sess, hellBudget: hellBudget, ZONE_CN: ZONE_CN };
   })();
 
   function dedupe(list, keyFn) {
@@ -4964,7 +5891,7 @@ window.ICON_DATA = {
     blackflash: '黑洞闪电弹跃迁的技术支持：<b>UBK</b>'
   };
 
-  var owned = {};
+  var owned = {}, quantities = {};
   var state = { page: 'tentacle', sols: [], pageIdx: 0, pageSize: 50 };
 
   /* ------------------------------------------------------------ 工具 */
@@ -4990,7 +5917,7 @@ window.ICON_DATA = {
   function pickDamageMod() {
     var mods = LDT.CFG.DAMAGE_MODS;
     for (var i = 0; i < mods.length; i++) {
-      if (owned[mods[i]]) return mods[i];
+      if (owned[mods[i]] || guar[mods[i]]) return mods[i];
     }
     var best = mods[0], bc = Infinity;
     mods.forEach(function (id) {
@@ -5051,14 +5978,15 @@ window.ICON_DATA = {
     var row = el('label', 'sitem');
     row.dataset.id = s.id;
     row.dataset.role = role;
-    row.dataset.search = (dispName(s.id) + ' ' + s.id + ' ' + (s.wiki_page || '')).toLowerCase();
+    row.dataset.search = (dispName(s.id) + ' ' + s.id + ' ' + (s.wiki_page || '') + ' ' + (s.name_official || '') + ' ' + (s.aliases || []).join(' ')).toLowerCase();
 
     var img = el('img');
     img.src = iconUrl(s.id);
     img.alt = '';
     row.appendChild(img);
 
-    row.appendChild(el('span', 'nm', dispName(s.id)));
+    row.appendChild(el('span', 'nm', s.id === 'HEAL_BULLET' ? '治疗魔弹（0 次占位）' : dispName(s.id)));
+    if (s.id === 'HEAL_BULLET') row.title = '治疗魔弹的 20 次用完后可占位。已有其他合适的 0 次法术也可勾选，勿与载体重复计数。';
     // 只在「我的法术」栏显示速度乘数 / 时间修正
     var mult = LDT.CFG.SPEED_MULT[s.id];
     var delta = LDT.CFG.TIME_DELTA[s.id];
@@ -5067,23 +5995,28 @@ window.ICON_DATA = {
     } else if (delta != null) {
       row.appendChild(el('span', 'mul', (delta > 0 ? '+' : '') + delta + 'f'));
     }
-    if (s.guaranteed) row.appendChild(el('span', 'tag', '常备'));
+    if (s.guaranteed) {
+      var tag = el('span', 'tag', LDT.CFG.isFixed(s.id) ? '固定' : '常备');
+      if (LDT.CFG.isFixed(s.id)) tag.title = '固定来源可获取 1 张，额外份数按库存计算。';
+      row.appendChild(tag);
+    }
 
     var num = el('input');
     num.type = 'number';
     num.min = '1';
-    num.placeholder = '1';
+    num.inputMode = 'numeric';
     num.title = '已有数量（留空按 1）';
     num.addEventListener('click', function (e) { e.stopPropagation(); });
     num.addEventListener('input', function () {
-      if (owned[s.id]) owned[s.id] = Math.max(1, +num.value || 1);
+      quantities[s.id] = num.value;
+      if (owned[s.id]) owned[s.id] = Math.max(1, Math.floor(+num.value || 1));
       refreshAll(s.id);
     });
 
     var chk = el('input');
     chk.type = 'checkbox';
     chk.addEventListener('change', function () {
-      if (chk.checked) owned[s.id] = Math.max(1, +num.value || 1);
+      if (chk.checked) owned[s.id] = Math.max(1, Math.floor(+num.value || 1));
       else delete owned[s.id];
       refreshAll(s.id);
     });
@@ -5105,7 +6038,7 @@ window.ICON_DATA = {
     var on = !!owned[id];
     row.classList.toggle('on', on);
     if (row._chk) row._chk.checked = on;
-    if (row._num) row._num.value = on ? owned[id] : '';
+    if (row._num && row._num !== document.activeElement) row._num.value = quantities[id] || '';
   }
 
   /* ------------------------------------------------------------ 参数 */
@@ -5133,11 +6066,14 @@ window.ICON_DATA = {
       common.maxSpeedMods = Math.max(0, +$('#ttMaxMods').value || 0);
       common.calibrator = $('#ttCalibrator').checked;
       common.multiChain = $('#ttMultiChain').checked;
+      common.stopOverflow = $('#ttStop').checked;
+      common.fixedTemplates = $('#ttTemplates').checked && !$('#ttTemplates').disabled;
       common.wrap = $('#ttWrap').checked;
       common.payload = payloadOf('#ttPayload');
-      common.staffMults = common.calibrator ? [1] : staffMultsOf('#ttStaff');
+      common.staffMults = staffMultsOf('#ttStaff');
       common.limit = 3000;
     } else if (state.page === 'blackflash') {
+      common.classic = $('#bfClassic').value === 'off' ? false : $('#bfClassic').value;
       common.maxCorrections = Math.max(0, +$('#bfMaxCorr').value || 0);
       common.maxSpeedMods = Math.max(0, +$('#bfMaxSpeed').value || 0);
       common.staffs = staffMultsOf('#bfStaff');
@@ -5146,6 +6082,7 @@ window.ICON_DATA = {
       common.limitLtSag = $('#bfLimitSag').checked;
       common.limit = 1000;
     } else {
+      common.staffMults = staffMultsOf('#phStaff');
       common.maxPhases = Math.max(1, +$('#phMaxPhases').value || 1600);
       common.calibrator = $('#phCalibrator').checked;
       common.multiChain = $('#phMultiChain').checked;
@@ -5168,9 +6105,13 @@ window.ICON_DATA = {
     state.sols = sols;
     state.pageIdx = 0;
     $('#resultStat').textContent = sols.length
-      ? ('共 ' + sols.length + ' 个可行方案 · 用时 ' + ms + ' ms · 按' +
+      ? ('显示 ' + sols.length + ' 个候选方案 · 用时 ' + ms + ' ms · 按' +
          ($('#sortMode').value === 'error' ? '误差' : '相对难度（S值，越小越易凑）') + '排序')
-      : ('没有可行方案（用时 ' + ms + ' ms）· 可尝试放宽误差容限或调整上限');
+      : ('未找到匹配方案（用时 ' + ms + ' ms）· 可尝试放宽误差容限或调整上限');
+    if (state.page === 'tentacle' && opts.stopOverflow && sols.length) {
+      $('#resultStat').textContent += sols.some(function (s) { return s.layout.stop; })
+        ? ' · 已为余抽补入 D2' : ' · 当前槽序无需额外 D2 防重复';
+    }
     renderResults();
   }
 
@@ -5214,19 +6155,24 @@ window.ICON_DATA = {
       return g.label + ' ' + g.cost.toFixed(1);
     }).join(' + ');
     head.appendChild(metric('相对难度', fmtFixed(sol.score.sum, 1) + '（S值）', '',
-      'S值 = 预计耗时（单位：走过 1 个区块的时间，越小越容易凑齐）。\n' +
-      '算法：① 每个缺失法术算出「三个刷点各走一轮能拿到几份」；② 指派到最划算的刷点；\n' +
-      '③ 同一刷点内用 3-范数聚合出「要走几轮」（由最难凑的那项主导）；\n' +
-      '④ 换成时间：轮数 × 单轮耗时 + 开世界次数 × 跨平行世界 113.2。\n' +
-      '主世界 7 座圣山视为已搜完，所以第一轮就要跨平行世界；一趟平行世界同时补满圣山与繁茂。\n' +
-      '单轮耗时（' + (LDT.CFG.MODE === 'expert' ? '熟练' : '默认') + '）：' +
-      LDT.CFG.ZONES.map(function (z) { return z.label + ' ' + z.cost.toFixed(1); }).join(' / ') + '。\n' +
-      (stageTip ? '本例：' + stageTip + '。' : '')));
-    try {
-      var planItems = (sol.score.detail || []).map(function (d) { return { id: d.id, lack: d.lack }; });
-      var plan = LDT.Plan.best(planItems);
-      if (plan) head.appendChild(planChip(plan));
-    } catch (e) { /* 策略建议是附加信息，算不出来不影响主流程 */ }
+      'S 值仅用于同页比较，越小越容易凑齐。每种法术的缺口分配到一个刷点，按组合总分择优。\n' +
+      '本方案假设：主世界圣山已搜完，上下繁茂均未搜。切换平行世界后两区同时补充。\n' +
+      (stageTip ? '各区分数合计为 ' + stageTip + '。' : '已集齐计分所需的法术。')));
+    var plan = LDT.Plan.best(sol.score.detail, sol.score.plan);
+    if (plan) head.appendChild(planChip(plan, sol.score.detail));
+    var bill = LDT.Plan.hellBudget(sol.score.detail, byId);
+    if (bill.pieces) {
+      var gold = el('button', 'plan-chip gold-chip', '地狱购卡 ');
+      gold.type = 'button';
+      gold.appendChild(el('b', null, Number.isFinite(bill.gold) ? fmtInt(bill.gold) + ' 黄金' : '价格待核实'));
+      gold.appendChild(el('span', 'plan-q', '?'));
+      gold.title = '查看备金建议';
+      gold.onclick = function () { showBudget(bill); };
+      head.appendChild(gold);
+    }
+    if (sol.classic) head.appendChild(badge(sol.classic, 'gold'));
+    if (sol.layout.exhausted) head.appendChild(badge('0 次治疗魔弹替代血魔法', 'warn'));
+    if (sol.bh) head.appendChild(badge('修正 ' + sol.corrections.total + ' 张，含速度 ' + sol.corrections.speed + ' 张', ''));
     head.appendChild(metric('缺失', sol.score.kinds + ' 种 / ' + sol.score.pieces + ' 个', ''));
     head.appendChild(metric('槽位', sol.slots + ' / ' + (sol.staffCap || 26) + ' 格', ''));
 
@@ -5243,6 +6189,7 @@ window.ICON_DATA = {
       head.appendChild(badge('上/下飞 ' + sol.nEff +
         (sol.nEff !== sol.nPhys ? '（实体 ' + sol.nPhys + '）' : ''), 'gold'));
       head.appendChild(badge('α = ' + sol.alpha.toFixed(4), ''));
+      if (sol.dec.fixed) head.appendChild(badge(sol.layout.guard ? '固定模板 · 刷新环' : '固定模板', ''));
       if (sol.wrap) head.appendChild(badge('回绕', 'warn'));
     } else {
       head.appendChild(badge('黑洞 ' + sol.bh.d.toFixed(0) + ' + 闪电弹 ' + sol.lt.d.toFixed(0), ''));
@@ -5265,28 +6212,100 @@ window.ICON_DATA = {
       });
       if (b.note) body.appendChild(el('span', 'chain-note', b.note));
       if (b.hint) body.appendChild(el('span', 'chain-note warn-note', '⚠ ' + b.hint));
+
       row.appendChild(body);
       card.appendChild(row);
     });
+    if (sol.layout.order.some(function (id, i, a) { return id === 'BLACK_HOLE' && a[i-1] === 'ADD_DEATH_TRIGGER'; })) {
+      card.appendChild(el('div', 'chain-note', '「追加失效触发 → 黑洞」可直接换成一张「定时黑洞」（失效触发黑洞），节省 1 格。'));
+    }
+    if (sol.layout.exhausted || sol.need.BLOOD_MAGIC) {
+      card.appendChild(el('div', 'chain-note', sol.layout.exhausted
+        ? '治疗魔弹须用完 20 次，「无限法术」不会取消次数限制。已有其他 0 次投射物、静态投射物、材料或功能法术，也可勾选「治疗魔弹（0 次占位）」。仍占 1 格，每轮多耗 ' + sol.layout.spentManaDelta + ' 法力。'
+        : '血魔法可换成已耗尽的治疗魔弹、黑洞或活力之环。请保留这一格，每轮多耗 ' + sol.layout.spentManaDelta + ' 法力。'));
+    }
+    appendSlotOrder(card, sol);
     return card;
   }
 
+  var bubble, bubbleTimer, pinned;
+  function closeSlotTip() {
+    clearTimeout(bubbleTimer);
+    pinned = null;
+    if (bubble) bubble.hidden = true;
+  }
+  function slotTip(btn, pin) {
+    if (pinned && !pin) return;
+    closeSlotTip();
+    if (!bubble) {
+      bubble = el('div', 'slot-tip');
+      bubble.setAttribute('role', 'tooltip');
+      document.body.appendChild(bubble);
+    }
+    bubble.textContent = btn.getAttribute('aria-label');
+    bubble.hidden = false;
+    var rect = btn.getBoundingClientRect();
+    bubble.style.left = Math.max(6, Math.min(innerWidth - bubble.offsetWidth - 6,
+      rect.left + rect.width / 2 - bubble.offsetWidth / 2)) + 'px';
+    bubble.style.top = (rect.top > bubble.offsetHeight + 8 ?
+      rect.top - bubble.offsetHeight - 6 : rect.bottom + 6) + 'px';
+    if (pin) { pinned = btn; bubbleTimer = setTimeout(closeSlotTip, 3000); }
+  }
+  document.addEventListener('pointerdown', closeSlotTip, true);
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') closeSlotTip(); });
+  window.addEventListener('scroll', closeSlotTip, true);
+  window.addEventListener('resize', closeSlotTip);
+  function appendSlotOrder(card, sol) {
+    var layout = sol.layout;
+    if (!layout) return;
+    var d = el('details', 'chain-example ' + (sol.classic ? 'classic-order' :
+      sol.dec && sol.dec.fixed ? 'fixed-order' : sol.dec && sol.dec.chains.length === 2 ? 'dual-order' : 'direct-order'));
+    d.appendChild(el('summary', null, '查看整杖槽序 · 初抽 ' + sol.wand.draw +
+      (layout.draws ? ' · ' + (sol.page === 'phase' ? '相位' : '触手') + '块需 ' + layout.draws + ' 抽' : '') +
+      ' · ' + sol.slots + ' 格'));
+    d.addEventListener('toggle', function () {
+      closeSlotTip();
+      if (!d.open || d.childElementCount > 1) return;
+      var slots = el('div', 'chain-order');
+      layout.order.forEach(function (id, i) {
+        var btn = el('button', 'slot'), img = el('img');
+        btn.type = 'button';
+        var spent = layout.exhausted === id;
+        btn.setAttribute('aria-label', (i+1) + ' · ' + dispName(id) + (spent ? '（剩余 0 次）' : ''));
+        if (spent) btn.appendChild(el('b', 'slot-spent', '0次'));
+        img.alt = ''; img.src = iconUrl(id);
+        btn.appendChild(img);
+        btn.appendChild(el('span', null, String(i + 1)));
+        btn.onmouseenter = btn.onfocus = function () { slotTip(btn, false); };
+        btn.onmouseleave = btn.onblur = function () { if (!pinned) closeSlotTip(); };
+        btn.onclick = function () { slotTip(btn, true); };
+        slots.appendChild(btn);
+      });
+      d.appendChild(slots);
+      d.appendChild(el('p', null, (layout.exhausted ? '非乱序，占位法术必须为 0 次，其余法术可用且法力充足。' :
+        '非乱序，法力与剩余次数充足。') + '点按图标查看名称。' +
+        (sol.calibrator ? '校准器子块独立初抽 ' + layout.initial + '。' : '') +
+        (layout.guard ? '首次条件间隔须放行。' : '') +
+        (sol.need.IF_HP ? '血量须高于 25%。' : '') +
+        (layout.stop ? '末尾 D2 和刷新环用于防止多余抽取引发回绕。' : '') +
+        (sol.need.BLOOD_MAGIC ? '血魔法消耗生命值。' : '') +
+        (sol.need.KANTELE_A ? '另需琴音符 A，按固定来源处理，未计入 S。' : '') +
+        (layout.note || '')));
+    });
+    card.appendChild(d);
+  }
+
   function staffBadge(sol) {
-    // 相位跃迁的距离只由「跳跃次数 × 相位个数」决定，与法杖倍率无关
-    if (sol.page === 'phase') return el('span', 'badge', '法杖容量 ' + (sol.staffCap || 26) + ' 格');
-    var s = sol.staff;
+    var s = sol.wand;
     var b = el('span', 'badge staff');
-    if (s && s.icon) {
+    if (s.icon) {
       var img = el('img');
       img.src = iconUrl(s.icon);
       img.alt = '';
       b.appendChild(img);
-      b.appendChild(el('span', null, s.label + '（' + s.cap + ' 格）'));
-    } else if (sol.page === 'tentacle' && sol.calibrator) {
-      b.appendChild(el('span', null, '校准器已规避法杖倍率'));
-    } else {
-      b.appendChild(el('span', null, '普通法杖 ×1.0（26 格）'));
     }
+    b.appendChild(el('span', null, s.label + ' · 初抽 ' + s.draw +
+      (sol.calibrator ? ' · 校准器隔离杖速' : '')));
     return b;
   }
 
@@ -5302,52 +6321,65 @@ window.ICON_DATA = {
   }
 
 
-  // ---------- 最佳策略徽章 + 说明弹窗 ----------
-  var PLAN_HELP = [
-    ['greedy', '按法术分配：每个缺的法术各自派到「每单位时间出得最多」的刷点，同一刷点内按最难凑的那项定轮数。这是可行方案里的最优解，所以基本总是它胜出。'],
-    ['冒号后的 holy / fungi / hell', '这个配方**耗时最多**的刷点（不是第一步）：holy = 圣山，fungi = 繁茂，hell = 地狱。'],
-    ['holy_first / fungi_first / hell_first', '硬性顺序对照：只在一个刷点根本出不了该法术时才往下传。数字通常大一个量级，用来说明「为什么值得按法术分开刷」。'],
-    ['单位', '1 = 直线穿过 1 个区块（512 px）空隙地形的时间。']
-  ];
+  // ---------- 评分与分配明细 ----------
+  var strategyNames = {
+    exact: '按法术精确分配', holy_first: '优先圣山', fungi_first: '优先繁茂', hell_first: '优先地狱'
+  };
 
-  function showPlanHelp(plan) {
+  function showPlanHelp(plan, detail) {
     var mask = el('div', 'modal-mask');
     var box = el('div', 'modal-box');
-    box.appendChild(el('div', 'modal-title', '最佳策略：' + plan.label));
-
-    // 1) 区域明细（最有用的一块，放最前）
-    if (plan.zoneDetail && plan.zoneDetail.length) {
-      var zd = el('div', 'modal-body');
-      zd.appendChild(el('div', 'modal-sub', '时间花在哪（本例估计）'));
-      var tot = plan.zoneDetail.reduce(function (a, x) { return a + x.time; }, 0) || 1;
-      plan.zoneDetail.forEach(function (x) {
-        zd.appendChild(el('div', 'modal-row' + (x.key === plan.zone ? ' best' : ''),
-          x.label + '：' + Math.round(x.time) + '（' + Math.round(100 * x.time / tot) + '%，约 '
-          + x.rounds.toFixed(1) + ' 轮）' + (x.key === plan.zone ? '　← 主要耗时' : '')));
-      });
-      box.appendChild(zd);
-    }
-
-    // 2) 名词解释
-    var body = el('div', 'modal-body');
-    body.appendChild(el('div', 'modal-sub', '缩写含义'));
-    PLAN_HELP.forEach(function (r) {
-      var line = el('div', 'modal-row');
-      line.appendChild(el('b', null, r[0]));
-      line.appendChild(document.createTextNode(' —— ' + r[1]));
-      body.appendChild(line);
+    box.appendChild(el('div', 'modal-title', '刷点分配 · S 值 ' + fmtFixed(plan.total, 1)));
+    var zd = el('div', 'modal-body');
+    zd.appendChild(el('div', 'modal-sub', '缺少的法术与各区分数占比'));
+    plan.zoneDetail.forEach(function (x) {
+      var names = detail.filter(function (d) { return d.zone === x.key; })
+        .map(function (d) { return dispName(d.id) + ' ×' + d.lack; });
+      zd.appendChild(el('div', 'modal-row' + (x.key === plan.zone ? ' best' : ''),
+        x.label + ' ' + fmtFixed(x.time, 1) + '（' + Math.round(100*x.time/plan.total) + '%）' + names.join('、')));
     });
-    box.appendChild(body);
-
-    // 3) 四种策略对照
+    zd.appendChild(el('div', 'modal-row', '本方案假设：主世界圣山已搜完，上下繁茂均未搜。'));
+    zd.appendChild(el('div', 'modal-row',
+      (plan.lowerVisits ? '本方案考虑搜索下繁茂。' : '') +
+      (plan.hops ? '预计需跨世界搜集，已计入跨世界的难度。' : '预计无需跨世界即可完成搜集。')));
+    box.appendChild(zd);
     var cand = el('div', 'modal-body');
-    cand.appendChild(el('div', 'modal-sub', '四种策略的估计耗时（越小越快）'));
-    (plan.all || []).forEach(function (c) {
+    cand.appendChild(el('div', 'modal-sub', '相对难度对照 · 越小越容易凑齐'));
+    plan.all.forEach(function (c) {
       cand.appendChild(el('div', 'modal-row' + (c.key === plan.key ? ' best' : ''),
-        c.label + '：' + Math.round(c.total) + (c.key === plan.key ? '　← 最快' : '')));
+        strategyNames[c.key] + '  ' + fmtFixed(c.total, 1)));
     });
+    cand.appendChild(el('div', 'modal-row',
+      '每种法术的缺口只分给一个刷点。精确分配使模型总分最低。固定优先方案将能在首选区域找到的法术都分给该区。'));
+    cand.appendChild(el('div', 'modal-row',
+      'S 值没有单位，仅用于同页比较。分数占比最大的刷点会显示在卡片上，实际探索顺序可自行安排。'));
     box.appendChild(cand);
 
+    finishModal(mask, box);
+  }
+
+  function showBudget(bill) {
+    var mask = el('div', 'modal-mask'), box = el('div', 'modal-box');
+    box.appendChild(el('div', 'modal-title', '地狱购卡预算'));
+    var info = el('div', 'modal-body');
+    bill.lines.forEach(function (item) {
+      var row = el('div', 'budget-line');
+      var img = el('img');
+      img.src = iconUrl(item.id); img.alt = '';
+      row.appendChild(img);
+      row.appendChild(el('span', null, dispName(item.id) + ' × ' + item.count));
+      row.appendChild(el('b', null, Number.isFinite(item.gold) ? fmtInt(item.gold) + ' 黄金' : '价格待核实'));
+      info.appendChild(row);
+    });
+    info.appendChild(el('div', 'modal-row', Number.isFinite(bill.gold)
+      ? '预计购买 ' + bill.pieces + ' 张法术，共需 ' + fmtInt(bill.gold) + ' 黄金。若从零筹集，建议先取 ' + bill.mines + ' 座东金库。'
+      : '部分法术价格待核实，暂无法估算总额。'));
+    info.appendChild(el('div', 'modal-row', '每座东金库按约 25 万黄金估算。已有黄金可抵扣，开路损耗可能影响实收。'));
+    info.appendChild(el('div', 'modal-row', '每个平行世界只考虑东金库。筹资行程未计入 S 值和跨世界估计。'));
+    box.appendChild(info);
+    finishModal(mask, box);
+  }
+  function finishModal(mask, box) {
     var btn = el('button', 'modal-close', '知道了');
     btn.type = 'button';
     btn.onclick = function () { document.body.removeChild(mask); };
@@ -5357,14 +6389,14 @@ window.ICON_DATA = {
     document.body.appendChild(mask);
   }
 
-  function planChip(plan) {
+  function planChip(plan, detail) {
     var b = el('button', 'plan-chip');
     b.type = 'button';
-    b.title = '点开看各缩写的含义';
-    b.appendChild(document.createTextNode('最佳策略 '));
-    b.appendChild(el('b', null, plan.label));
+    b.title = '查看所缺法术的分配和各区分数';
+    b.appendChild(document.createTextNode('主要刷点 '));
+    b.appendChild(el('b', null, plan.zoneCN));
     b.appendChild(el('span', 'plan-q', '?'));
-    b.onclick = function (ev) { ev.stopPropagation(); showPlanHelp(plan); };
+    b.onclick = function (ev) { ev.stopPropagation(); showPlanHelp(plan, detail); };
     return b;
   }
 
@@ -5447,14 +6479,14 @@ window.ICON_DATA = {
 
     out.push('=== 3. 复制链辅助法术 ===');
     var e1 = LDT.Chain.extras([{ digits: [2], product: 2 }], 1, false);
-    ok('单链 + 只复制 1 个法术 → 不需追加触发', e1.triggers === 0);
+    ok('单链数学分解不预设禁抽辅助卡', e1.triggers === 0);
     var e2 = LDT.Chain.extras([{ digits: [2], product: 2 }], 2, false);
     ok('单链 + 复制多个法术 → 1 个追加触发', e2.triggers === 1);
     var e3 = LDT.Chain.extras([{ digits: [2], product: 2 }, { digits: [4], product: 4 }], 1, false);
     ok('两条链 → 2 个追加触发', e3.triggers === 2);
     ok('两条链 → 必须带刷新环', e3.reset === true);
     ok('回绕 → 必须带刷新环', LDT.Chain.extras([], 1, true).reset === true);
-    ok('单链无回绕 → 不要刷新环', LDT.Chain.extras([{ digits: [2], product: 2 }], 1, false).reset === false);
+    ok('单链数学分解不要求整链翻倍', LDT.Chain.extras([{ digits: [2], product: 2 }], 1, false).reset === false);
 
     out.push('=== 4. 经典配置 ===');
     var c200 = LDT.Phase.combos().filter(function (c) { return c.limiter && c.limiter.frames === 200; })[0];
@@ -5471,9 +6503,15 @@ window.ICON_DATA = {
     else s = LDT.Solve.phase(opts);
     ok('有可行方案', s.length > 0, s.length + ' 个');
     if (s.length) {
+      ok('各方案槽序与清单一致且未超容量', s.every(function (x) {
+        var items = {};
+        x.layout.order.forEach(function (id) { LDT.Zone.add(items, id); });
+        return x.layout.order.length === x.slots && x.slots <= x.wand.cap &&
+          Object.keys(x.need).every(function (id) { return items[id] === x.need[id]; });
+      }));
       ok('误差均在容限内', s.every(function (x) { return x.error <= opts.tolerance + 1e-9; }));
       ok('同种法术不超上限', s.every(function (x) {
-        return Object.keys(x.need).every(function (k) { return x.need[k] <= opts.maxPerSpell; });
+        return Object.keys(x.need).every(function (k) { return LDT.Format.isDn(k) || x.need[k] <= opts.maxPerSpell; });
       }));
 
       var blocks = LDT.Format.blocks(s[0], owned, guar);
@@ -5496,11 +6534,12 @@ window.ICON_DATA = {
       if (state.page === 'tentacle') ok('触手页：相位在速度修正里（不在复制链）', !inCopy);
 
       if (state.page === 'blackflash') {
-        ok('黑洞与闪电弹各带一个追加失效触发',
-          blocks.filter(function (b) { return b.key === 'bh' || b.key === 'lt'; })
-            .every(function (b) {
-              return b.items.some(function (i) { return i.id === LDT.CFG.CARRIER_TRIGGER; });
-            }));
+        ok('黑洞与闪电弹均有失效触发', s.every(function (x) {
+          return (x.need.ADD_DEATH_TRIGGER || 0) >= (x.need.BLACK_HOLE_DEATH_TRIGGER ? 1 : 2);
+        }));
+        ok('整杖速度及总修正实卡不超上限', s.every(function (x) {
+          return x.corrections.speed <= opts.maxSpeedMods && x.corrections.total <= opts.maxCorrections;
+        }));
         ok('黑洞飞离加载区 ≥ 2048 px', s.every(function (x) {
           return !opts.bhMinDist || x.bh.d >= opts.bhMinDist;
         }));
@@ -5596,7 +6635,7 @@ window.ICON_DATA = {
     });
 
     $('#clearOwned').addEventListener('click', function () {
-      owned = {};
+      owned = {}; quantities = {};
       Object.keys(rowsById).forEach(refreshAll);
       // 已有结果时立刻重算，否则用户会以为「清空」没生效
       if (state.sols.length) solve();
@@ -5634,14 +6673,23 @@ window.ICON_DATA = {
     }
 
     // 校准器开启时法杖倍率不参与计算，但控件保持可选（只做标注，不禁用）
+    ['#ttStaff','#bfStaff','#phStaff'].forEach(function (sel) {
+      var field = $(sel);
+      field.innerHTML = '';
+      field.add(new Option('自动选杖', 'any'));
+      LDT.CFG.STAFFS.forEach(function (s) {
+        field.add(new Option(s.label + '（初抽 ' + s.draw + '，' + s.cap + ' 格）', String(s.mult)));
+      });
+    });
     function syncCalib() {
       var on = $('#ttCalibrator').checked;
-      $('#ttStaffLabel').textContent = on
-        ? '法杖速度倍率（校准器已规避，不参与）'
-        : '法杖速度倍率';
-      $('#ttStaffField').classList.toggle('ignored', on);
+      $('#ttTemplates').disabled = !on || $('#ttWrap').checked || $('#ttPayload').value !== 'grab';
+      $('#ttStaffLabel').textContent = on ? '法杖' : '法杖速度倍率与初抽';
     }
     $('#ttCalibrator').addEventListener('change', syncCalib);
+    $('#ttStaff').addEventListener('change', syncCalib);
+    $('#ttWrap').addEventListener('change', syncCalib);
+    $('#ttPayload').addEventListener('change', syncCalib);
     syncCalib();
 
     updateCredit(state.page);

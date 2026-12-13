@@ -4,7 +4,7 @@ Two single-file HTML tools. No environment needed — double-click and run, work
 
 | Tool | Question it answers | Intended users |
 |---|---|---|
-| **Spell Collection Calculator** (v0.2.3) | I want to travel this far — **which spells am I missing?** | General players |
+| **Spell Collection Calculator** (v0.2.4) | I want to travel this far — **which spells am I missing?** | General players |
 | **Speed Warp Calculator** (v0.7) | I have these modifiers — **how far can I travel?** | LDT designers |
 
 > 🔗 **Try it online**: [Spell Collection Calculator](https://dgtsalight.github.io/noita-LDTWandCalculator-gui/) · [Speed Warp Calculator](https://dgtsalight.github.io/noita-calcu/)
@@ -13,7 +13,7 @@ Two single-file HTML tools. No environment needed — double-click and run, work
 
 ---
 
-## 1. Spell Collection Calculator (v0.2.3)
+## 1. Spell Collection Calculator (v0.2.4)
 
 Tick the spells you already own. The tool searches every viable warp build, ranks them by **collection difficulty**, and highlights what is still missing.
 
@@ -28,8 +28,8 @@ Tick the spells you already own. The tool searches every viable warp build, rank
 
 #### 🌌 Black-hole + lightning bolt page
 
-- 💫 **Dual carrier, closed-form distance** — the sum of both carrier distances approaches the target.
-- 🪄 **Staff multiplier** — none 1.0 (26 slots) / Swift Wand 1.25 (19 slots) / Multishot Wand 1.5 (26 slots) / search all three; the card shows the matching staff icon.
+- 💫 **Dual carrier distance** — only the black hole gets the wand speed multiplier. The top 1,000 direct builds are ranked alongside matching templates. Seven builds from [UBK's article](https://www.bilibili.com/read/cv52488230/) and two derived patterns count shared cards by physical slot. Blood Magic costs health. The calculator also ranks variants that use a spent Healing Bolt in its slot. Healing Bolt retains its 20-use limit with Unlimited Spells. For these templates, any spare depleted projectile, static projectile, material or utility spell can fill that slot. Allow 100 or 200 extra mana per cast as shown. A Black Hole with Death Trigger can replace adjacent Add Expiration Trigger and Black Hole cards to save one slot.
+- 🪄 **Staff multiplier** — none 1.0 (26 slots) / Swift Wand 1.25 (19 slots) / Multishot Wand 1.5 (26 slots) / automatic selection. The card shows the matching staff icon.
 - 🚀 **Black hole must leave the loaded area** — it has to travel ≥ 2048 px or the lightning bolt hits a wall. Toggleable, on by default.
 - 📐 **Error range** — also shows the distance band caused by the black hole's ±7f lifetime.
 - 🗂️ **Required components split in two rows** — which modifiers go on the black hole, which on the lightning bolt.
@@ -45,23 +45,27 @@ Tick the spells you already own. The tool searches every viable warp build, rank
 
 - 🧾 **Zones** — copy chain / extra speed multipliers / required components / payload / optional components. Wrap-around gets its own badge so nobody assumes every build needs it.
 - 📖 **Official Chinese names** — spells are labelled with the official wiki names, and the spell panel shows the speed multiplier (×7.5) or lifetime change (+75f) inline.
-- 🔗 **Copy-chain helpers added automatically** — two chains get 2 "Add \*Trigger" spells plus the refresh ring; one chain copying several spells gets 1; one chain copying a single spell gets none.
+- 🔗 **Copy chains** default to one chain. Multi-chain search adds two-chain candidates. A separate option, on by default, searches seven Fly Upwards patterns for 32, 33, 36, 37, 45, 46 and 61 copies. The last requires Wand Refresh, a first pass through If Every Other and health above 25%.
+- **Slot order** is available on all three tabs. Hover or tap an icon for its name. The standard, swift and multicast presets use 1/26, 1/19 and 26/26 starting draws/slots. The standard wand is a modeling assumption. Trigger blocks draw independently. Multicast cards count toward collection costs and slot limits.
+- **Repeated casts** can occur with a calibrated tentacle on a 26-draw wand. A second cast may skip cards if mana or uses run out. An optional Divide By 2 before Wand Refresh suppresses the repeat. Intentional doubling uses separate layouts. Lua replay checks casting. Landing positions still need in-game verification.
+- **Inventory** supports aliases. A checked spell with a blank quantity counts as one. Divide spells are exempt from the per-spell cap. Slimeball counts toward the default limit of four speed modifiers. Across the entire dual carrier wand, the default limit is six speed and lifetime cards combined. Shared cards count once and speed cards in the payload count toward both limits. Each listed requirement spell, Bloodlust and Kantele A has one guaranteed copy.
+- **Hell shop budget** covers missing cards assigned to Hell. The breakdown lists each spell, quantity and subtotal. Only the eastern gold deposit in each parallel world is counted, at an estimated 250,000 gold each. Subtract any funds you already have. Funding trips do not affect S.
 - 🏷️ **Multi-role spells** — Light Shot counts as both a speed and a damage modifier, Linear Arc / Horizontal Path as both calibrator and damage; ticking one ticks them all.
 - 🟥 **Gap highlight** — missing spells are red, labelled "missing 1 (have 0 / need 1)"; the long form appears once per card.
-- 📊 **Collection difficulty** — expected yield per farming round is converted into time; rounds are aggregated with a 3-norm inside each zone; lower is easier.
+- 📊 **Collection difficulty** — Use the unitless S score to compare builds on the same tab. Lower scores indicate easier collection. Click the main farming zone for a breakdown by spell.
 - 📱 **Collapsible spell panel** — collapse with ☰ on desktop; on narrow screens it becomes a drawer so it no longer covers the calculator.
 - 🛡️ **Built-in self-test** — runs the checks of the current page; switching tabs clears it.
 
 ### Usage
 
-1. [Try it online](https://dgtsalight.github.io/noita-LDTWandCalculator-gui/), or double-click `跃迁法术收集计算器GUI_v0.2.3.html`.
+1. [Try it online](https://dgtsalight.github.io/noita-LDTWandCalculator-gui/), or double-click `跃迁法术收集计算器GUI_v0.2.4.html`.
 2. Tick the spells you own on the left; an empty count means 1 (tap ☰ on narrow screens).
 3. Set the target distance, tolerance and per-spell cap.
 4. Click "开始计算". Results are sorted from easiest to hardest.
 
 ### File
 
-- `跃迁法术收集计算器GUI_v0.2.3.html` — the whole tool in one file (~208 KB), works offline.
+- `跃迁法术收集计算器GUI_v0.2.4.html` — the whole tool in one file (~249 KiB), works offline.
 
 ---
 
@@ -152,8 +156,8 @@ The main content of this project was **generated with the assistance of an AI la
 | Section | Content |
 |---|---|
 | `<style>` | Theme variables, layout, decoration layer |
-| `window.SPELL_DATA` | Weights and multi-role data of 51 spells (inlined JSON) |
-| `window.ICON_DATA` | 51 spell icons + 2 staff icons as base64 |
+| `window.SPELL_DATA` | Weights, aliases and roles for 58 spells (inlined JSON) |
+| `window.ICON_DATA` | 58 spell icons + 2 staff icons as base64 |
 | `window.LDT` | Algorithm engine (UMD, extractable) |
 | Trailing IIFE | UI logic (panel, parameters, rendering, self-test) |
 
@@ -167,8 +171,8 @@ The main content of this project was **generated with the assistance of an AI la
 | `Phase` | Jump count and distance |
 | `Tentacle` | α pool construction and exponent solving |
 | `BlackFlash` | Closed-form distance and two-carrier pairing |
-| `Score` | Collection difficulty (rounds × time per round, aggregated with a 3-norm) and ordering |
-| `Plan` | Farming-strategy advice (deterministic estimate of four strategies, feeds the “best strategy” badge) |
+| `Score` | Candidate filtering and exact branch-and-bound search over zone assignments |
+| `Plan` | Main farming zone, assigned spells and comparison with three fixed priorities |
 | `Zone` | Zone construction, merging, equivalence picking (up/down flight, Linear Arc / Horizontal Path, …) |
 | `Chain` | Copy-chain helper rules (how many Add \*Trigger spells, when the refresh ring is mandatory) |
 | `Format` | Zones → display items + gap labels |
@@ -178,15 +182,15 @@ The main content of this project was **generated with the assistance of an AI la
 1. **Phase distance** — `d = 28 × P × J`. Timed carriers: `J = floor((T−1)/12)`. Lifetime-limited carriers: `J = floor(L/12)`, minus 1 when `L % 12 == 0`.
 2. **Tentacle distance** — `d = 7.92 × 1.2^n × α`. For each α solve `n = log(D / (7.92α)) / log 1.2`, then try the floor and the ceiling.
 3. **Black-flash distance** — the v0.7 closed-form formula; both carrier distances are summed and compared with the target.
-4. **Collection difficulty** — `Y_z(s) = draws_z × p_z(s)` (expected copies per farming round), `k_z = (Σ (gap_s / Y_z(s))³)^(1/3)`, `S = Σ_z k_z × cost_z + max(k_holy, k_fungi) × 113.2`. The unit is “the time to cross one chunk (512 px) of open terrain”.
+4. **Collection difficulty**. Each missing spell type goes to one zone. The score weights each zone’s 3-norm of missing copies divided by expected yield. The starting world has exhausted Holy Mountains and both parts of the Overgrown Cavern available. The model compares visiting the lower cavern with switching worlds and shares travel costs across zones. Bounds filter candidates before an exact branch-and-bound search over zone assignments. Yields and search risks remain estimates.
 5. **Reachable DN counts** — 116 legal chains, 37 distinct products; 46.2% of integers up to 1600 are reachable.
-6. **Copy-chain helpers** — `chains ≥ 2 → 2 Add \*Trigger spells + refresh ring`; `one chain, several spells → 1`; `one chain, one spell → 0`; `wrap-around → refresh ring mandatory`.
+6. **Copy-chain helpers** — The solver first finds the copy count. It then uses the initial draw, calibrator block and remaining draws to add triggers, multicasts and Wand Refresh. Fixed templates count physical slots directly.
 7. **Equivalence classes** — up/down flight, Linear Arc / Horizontal Path, death-trigger black hole / Delayed Spell, and the three Add \*Trigger spells are interchangeable; the tool picks one by "already owned → easier to obtain" so it never counts a substitute twice.
 
 ### 3.4 Reuse
 
 - The engine has no DOM dependency. Extract `window.LDT` to build a CLI or a Node script.
-- Build: `python scripts/impl/build.py` assembles the template, styles, engine and icons from `src/` into one file.
+- Run `python scripts/impl/build.py` with a local copy of `data/spell_weights.json` to build the single file. You can export the same data from `window.SPELL_DATA` in the bundled `index.html`. Offline analyses may also need local game scripts, replay dependencies and sample data.
 
 ---
 

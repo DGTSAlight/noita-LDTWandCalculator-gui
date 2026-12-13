@@ -47,17 +47,7 @@
     HELL_TRAVERSE: { default: 0, expert: 14 },   // 两侧穿行 7000 px ≈ 14 chunk 空隙
     HELL_CHUNK_COST: 2 * 2.0,     // 搜 1 chunk 法术 = 跑 2 chunk × 混合地形 2.0
     HELL_REFILL: 43,              // 走 22000 px 空隙重刷一轮
-    /**
-     * 搜索模式（「去哪刷」）：模式内各等级均匀出现，一次抽取只出一个等级。
-     * 收集难度按「每个法术先指派到对自己最有利的模式 → 阶段内 3-范数 → 阶段间求和」计算。
-     */
-    /**
-     * 三个刷点（口径 v7.2）：cost = 走一轮的时间；needsWorld = 要跨平行世界才有库存。
-     *
-     * ⚠️ 主世界 7 座圣山按用户设定「已搜完」，所以**第一轮就要跨平行世界**——
-     *    换世界成本不是「第二轮起才付」，而是每次开新世界都付（见 WORLD_RESET）。
-     *    一次跨世界会把圣山和繁茂一起补满（同一趟平行世界）。
-     */
+    // 主世界圣山已搜完，上下繁茂均可搜。圣山和繁茂共享平行世界库存。
     ZONES: [
       { key: 'holy',  label: '圣山', cost: 76.7,  needsWorld: true },
       { key: 'fungi', label: '繁茂', cost: 685.7, needsWorld: true },
@@ -65,13 +55,14 @@
     ],
     WORLD_RESET: 113.2,          // 跨平行世界：上升 25.6 空隙 + 64.1 空隙 + 5.86×固体4
     MODE: 'default',             // 'default' 默认 / 'expert' 熟练玩家
-    // 繁茂单轮成本 = 42 chunk × 4（搜法杖）× 混合 2.0 × 危险惩罚 + 入场 13.67
+    // 下区按相同卡片密度折算，穿过 11 区块固体的附加权重为 44。
+    LOWER_CAPACITY: 11 / 42,
+    LOWER_ACCESS: 11 * 4,
     FUNGI_BASE: 42 * 4 * 2.0,
     FUNGI_ENTRY: 4000 / 512 + 1500 / 512 * 2,
     DANGER_FUNGI: { default: 2.0, expert: 1.5 },
     /**
-     * 切换玩家水平。只影响繁茂的危险惩罚（默认 2.0 / 熟练 1.5），
-     * 因为「地形系数」是客观的，只有「被怪打断的频率」随熟练度变。
+     * 玩家水平影响繁茂与地狱的权重。
      */
     setMode: function (mode) {
       if (!(mode in CFG.DANGER_FUNGI)) mode = 'default';
@@ -90,9 +81,9 @@
 
     // 法杖倍率 → 容量（迅捷之杖 1.25 固定 19 格，多重之杖 1.5 固定 26 格）
     STAFFS: [
-      { key: '1', mult: 1, cap: 26, label: '一般法杖 ×1.0', icon: '' },
-      { key: '1.25', mult: 1.25, cap: 19, label: '迅捷之杖 ×1.25', icon: 'STAFF_125' },
-      { key: '1.5', mult: 1.5, cap: 26, label: '多重之杖 ×1.5', icon: 'STAFF_15' }
+      { key: '1', mult: 1, draw: 1, cap: 26, label: '一般法杖 ×1.0', icon: '' },
+      { key: '1.25', mult: 1.25, draw: 1, cap: 19, label: '迅捷之杖 ×1.25', icon: 'STAFF_125' },
+      { key: '1.5', mult: 1.5, draw: 26, cap: 26, label: '多重之杖 ×1.5', icon: 'STAFF_15' }
     ],
     STAFF_CAP: { '1': 26, '1.25': 19, '1.5': 26 },
     // 「追加*触发」系列：三者可互换，用于把被复制的多个法术打成一个组
@@ -100,7 +91,8 @@
     // 载体必须搭配的触发（Wiki：黑洞 / 闪电弹 / 强烈汇聚之光 都要追加失效触发）
     CARRIER_TRIGGER: 'ADD_DEATH_TRIGGER',
     // 交换鹿需要非零伤害，以下修正可互换（红拳 / 蓝拳 / 线性弧 / 水平弧）
-    DAMAGE_MODS: ['DAMAGE', 'LIGHT_SHOT', 'LINE_ARC', 'HORIZONTAL_ARC'],
+    DAMAGE_MODS: ['DAMAGE', 'BLOODLUST', 'LIGHT_SHOT', 'LINE_ARC', 'HORIZONTAL_ARC'],
+    isFixed: function (id) { return /^IF_/.test(id) || id === 'BLOODLUST' || id === 'KANTELE_A'; },
     // 上/下飞对触手完全等价（触手不受方向影响，只把速度转成发射方向上的速度）
     FLY: ['FLY_UPWARDS', 'FLY_DOWNWARDS'],
     // 校准器用的瞄准修正
@@ -408,170 +400,142 @@
   })();
 
   // ---------------------------------------------------------------- 评分
-  /* ==========================================================================
-   * Score —— 收集难度（口径 v7.2，docs/权重口径评估.md §11~§12）
-   *
-   * 单位：1 = 直线穿过 1 个 chunk（512 px）空隙地形的时间。
-   *
-   *   1) 每个缺失法术在三个区域各有「走一轮能拿到几份」Y_z(s)（见 Plan.yields）
-   *   2) 单份成本 = 缺口 / Y_z(s)，单位「轮」
-   *   3) 指派：让总耗时最小（初值各自最有利 + 最速下降）
-   *   4) 区域聚合：k_z = ( Σ cost³ )^(1/3) 轮（同一区域是「一起刷」的，由最难凑的项主导）
-   *      time_z = k_z × 单轮耗时 + max(0, k_z − 1) × 换世界成本
-   *   5) 总难度 S = Σ_z time_z
-   *
-   * 为什么换世界要单独加：圣山/繁茂 刷完一轮库存就空了，第二轮起要跨平行世界（113.2）；
-   * 地狱可以原地重刷（重刷成本已摊进单轮），所以没有这一项。
-   * ========================================================================== */
+  // S 为同页相对难度。各法术缺口只派给一个区域，区内聚合后再合计。
   var Score = (function () {
-    var NO_DATA = 1e6;
-    var NORM_K = 3;
-
     function cube(x) { return x * x * x; }
-    function cbrt(x) { return Math.pow(x, 1 / NORM_K); }
 
-    /**
-     * 各区域走 ks[g] 轮的总时间。
-     *
-     * ⚠️ 换世界成本是**共享**的：主世界 7 座圣山已搜完，所以第一次进圣山/繁茂就要跨一次
-     * 平行世界；一趟平行世界同时补满圣山（6 座）和繁茂（53 chunk），
-     * 所以「开世界次数 = 需要跨世界的区域里轮数最多的那个」，不是各区相加。
-     */
+    // 搜完上繁茂相当于 1 轮。以同密度折算，下繁茂另有 11/42 轮，
+    // 每次下行多穿 11 个固体区块，沿用上区入口，不重复计入入口代价。
     function zoneTimes(ks) {
-      var Z = CFG.ZONES, total = 0, hops = 0, worldK = 0;
-      for (var g = 0; g < Z.length; g++) {
-        var k = ks[g] || 0;
-        total += k * Z[g].cost;
-        if (Z[g].needsWorld) {
-          if (k > hops) hops = k;
-          worldK += k;
+      var h = ks[0] || 0, f = ks[1] || 0, l = ks[2] || 0, Z = CFG.ZONES;
+      var holyWorlds = Math.ceil(h);
+      var hops = Math.max(holyWorlds, Math.ceil(f) - 1);
+      var lower = 0, extra = 0, visits = 0;
+      // 固定世界数时，优先使用上区。尝试少跨一个世界，用已开世界的下区补足。
+      // 再减少一整个世界至少要额外下行 3 次，3×44−13.67 > 113.2。
+      if (hops > holyWorlds) {
+        var overflow = f - hops;
+        var count = Math.max(1, Math.ceil(overflow / CFG.LOWER_CAPACITY - 1e-12));
+        var penalty = count * CFG.LOWER_ACCESS - overflow * CFG.FUNGI_ENTRY;
+        if (count > 0 && count <= hops && penalty < CFG.WORLD_RESET) {
+          hops--;
+          lower = overflow;
+          visits = count;
+          extra = penalty;
         }
       }
-      return { total: total + hops * CFG.WORLD_RESET, hops: hops, worldK: worldK };
+      return { total: h * Z[0].cost + f * Z[1].cost + extra + l * Z[2].cost + hops * CFG.WORLD_RESET,
+               hops: hops, lower: lower, visits: visits, extra: extra,
+               worldK: holyWorlds + Math.max(0, Math.ceil(f - lower) - 1) };
     }
 
-    /** 单个区域的时间份额（换世界成本按轮数比例摊给需要跨世界的区域） */
-    function stageSplit(ks) {
-      var Z = CFG.ZONES;
-      var info = zoneTimes(ks);
-      var hopCost = info.hops * CFG.WORLD_RESET;
-      return Z.map(function (z, g) {
-        var k = ks[g] || 0;
-        var share = (z.needsWorld && info.worldK > 0) ? hopCost * k / info.worldK : 0;
-        return { rounds: k, time: k * z.cost + share };
+    function stageSplit(ks, info) {
+      info = info || zoneTimes(ks);
+      // 仅在确实需要跨界的两区间分摊，不向主世界已有的库存收费。
+      var demand = [Math.ceil(ks[0]), Math.max(0, Math.ceil(ks[1] - info.lower) - 1), 0];
+      var sum = info.worldK;
+      return CFG.ZONES.map(function (z, g) {
+        var share = sum ? info.hops * CFG.WORLD_RESET * demand[g] / sum : 0;
+        return { rounds: ks[g], time: ks[g] * z.cost + share + (g === 1 ? info.extra : 0) };
       });
     }
 
-    /** 该区域「第一轮」的有效成本：需要跨世界的刷点要连换世界一起付（主世界圣山已搜完） */
     function firstRoundCost(z) {
-      return z.cost + (z.needsWorld ? CFG.WORLD_RESET : 0);
+      return z.cost + (z.key === 'holy' ? CFG.WORLD_RESET : 0);
     }
 
-    /** 单份该法术的耗时（在最优区域） */
-    function unitCost(id) {
-      var y = Plan.yields(id), best = NO_DATA;
-      CFG.ZONES.forEach(function (z) {
-        if (y[z.key] > 0) best = Math.min(best, firstRoundCost(z) / y[z.key]);
+    function single(g, k) {
+      var ks = [0, 0, 0];
+      ks[g] = k;
+      return zoneTimes(ks).total;
+    }
+
+    function bestZone(id) {
+      var y = Plan.yields(id), best = null, low = Infinity;
+      CFG.ZONES.forEach(function (z, g) {
+        if (y[z.key] <= 0) return;
+        var value = single(g, 1 / y[z.key]);
+        if (value < low) { low = value; best = z; }
       });
       return best;
     }
 
-    /** 某个法术最有利的区域 */
-    function bestZone(id) {
-      var y = Plan.yields(id), best = null, bestRate = -1;
-      CFG.ZONES.forEach(function (z) {
-        var rate = y[z.key] > 0 ? y[z.key] / firstRoundCost(z) : 0;
-        if (rate > bestRate) { bestRate = rate; best = z; }
-      });
-      return { zone: best, rate: bestRate };
+    function unitCost(id) {
+      var z = bestZone(id);
+      return z ? single(CFG.ZONES.indexOf(z), 1 / Plan.yields(id)[z.key]) : Infinity;
     }
 
-    /**
-     * 指派：把每个缺失法术分到某个区域，使「区域时间求和」最小。
-     * 初值取各自最有利，再做最速下降（单步只接受最优的那一次移动）。
-     */
-    function assignZones(items) {
-      var Z = CFG.ZONES, G = Z.length, n = items.length;
-      if (!n) return { assign: [], cost: [], stages: [], total: 0 };
+    // 快筛：各自选择单独收集分数最低的区域，得到可行上界。
+    // 任一分配的各区基础分之和 ≥ 其三范数 ≥ 各法术最小基础分的三范数。
+    function prepare(items) {
+      var initial = [], sums = [0,0,0], lower = 0, base = 0;
+      var rows = items.map(function (it, i) {
+        var y = Plan.yields(it.id), order = [], bestBase = Infinity, alone = [];
+        var cost = CFG.ZONES.map(function (z, g) {
+          if (!(y[z.key] > 0)) return Infinity;
+          var k = it.lack / y[z.key];
+          order.push(g);
+          alone[g] = single(g, k);
+          bestBase = Math.min(bestBase, k * z.cost);
+          return k;
+        });
+        order.sort(function (a,b) { return alone[a] - alone[b]; });
+        var g = order[0];
+        if (g === undefined) throw new Error('缺少法术来源 ' + it.id);
+        initial[i] = g;
+        sums[g] += cube(cost[g]);
+        base += cube(bestBase);
+        lower = Math.max(lower, alone[g]);
+        return { i: i, order: order, cost: cost, priority: alone[g] };
+      });
+      return { rows: rows, initial: initial, lower: Math.max(lower, Math.cbrt(base)),
+               upper: zoneTimes(sums.map(Math.cbrt)).total };
+    }
 
-      var cost = [], acc = [], assign = [];
-      for (var g = 0; g < G; g++) acc[g] = 0;
-
-      for (var i = 0; i < n; i++) {
-        var y = Plan.yields(items[i].id);
-        cost[i] = [];
-        var b = 0;
-        for (g = 0; g < G; g++) {
-          var yz = y[Z[g].key];
-          cost[i][g] = yz > 0 ? items[i].lack / yz : NO_DATA * items[i].lack;
-          if (cost[i][g] < cost[i][b]) b = g;
-        }
-        assign[i] = b;
-        acc[b] += cube(cost[i][b]);
-      }
-
-      function ksOf(a) {
-        var ks = [];
-        for (var g2 = 0; g2 < G; g2++) ks[g2] = cbrt(a[g2]);
-        return ks;
-      }
-      var cur = zoneTimes(ksOf(acc));
-
-      for (var iter = 0; iter < 24; iter++) {
-        var bestDelta = -1e-9, bi = -1, bg = -1, bestKs = null, bestTotal = cur.total;
-        for (i = 0; i < n; i++) {
-          var from = assign[i];
-          for (g = 0; g < G; g++) {
-            if (g === from) continue;
-            var a1 = acc[from] - cube(cost[i][from]); if (a1 < 0) a1 = 0;
-            var a2 = acc[g] + cube(cost[i][g]);
-            var save1 = acc[from], save2 = acc[g];
-            acc[from] = a1; acc[g] = a2;
-            var ks2 = ksOf(acc), ev = zoneTimes(ks2);
-            acc[from] = save1; acc[g] = save2;
-            if (ev.total - cur.total < bestDelta) {
-              bestDelta = ev.total - cur.total; bi = i; bg = g;
-              bestKs = ks2; bestTotal = ev.total;
-            }
+    // 分支限界。每区需求增大时任何原有路线只会更贵或不可行，
+    // 因而部分分配的最低分是整条分支的下界。恢复旧值避免立方和相减残差。
+    function assignZones(items, prepared) {
+      var p = prepared || prepare(items), pick = p.initial.slice(), best = p.upper;
+      var seq = p.rows.slice().sort(function (a,b) { return b.priority - a.priority; });
+      var sums = [0,0,0], trial = [];
+      function visit(d) {
+        var row = seq[d];
+        for (var j = 0; j < row.order.length; j++) {
+          var g = row.order[j], old = sums[g];
+          trial[row.i] = g;
+          sums[g] = old + cube(row.cost[g]);
+          var bound = zoneTimes(sums.map(Math.cbrt)).total;
+          if (bound < best) {
+            if (d + 1 === seq.length) { best = bound; pick = trial.slice(); }
+            else visit(d + 1);
           }
+          sums[g] = old;
         }
-        if (bi < 0) break;
-        acc[assign[bi]] -= cube(cost[bi][assign[bi]]);
-        assign[bi] = bg;
-        acc[bg] += cube(cost[bi][bg]);
-        cur = { total: bestTotal, ks: bestKs };
       }
-
-      var ks = ksOf(acc);
-      var split = stageSplit(ks);
-      var stages = split.map(function (x) { return x.time; });
-      var rounds = split.map(function (x) { return x.rounds; });
-      return { assign: assign, cost: cost, stages: stages, rounds: rounds,
-               total: zoneTimes(ks).total, hops: zoneTimes(ks).hops };
+      if (seq.length && p.lower < best) visit(0);
+      pick.forEach(function (g, i) { sums[g] += cube(p.rows[i].cost[g]); });
+      var ks = sums.map(Math.cbrt), info = zoneTimes(ks);
+      var split = stageSplit(ks, info);
+      return { assign: pick, cost: p.rows.map(function (r) { return r.cost; }),
+               stages: split.map(function (s) { return s.time; }), rounds: ks,
+               total: info.total, hops: info.hops, lowerVisits: info.visits };
     }
 
-    /**
-     * 相对难度（S 值，单位「走过 1 个区块的时间」，越小越容易凑）
-     */
-    function missingCost(need, owned, guar, opt) {
-      opt = opt || {};
-      var skipOptional = !!opt.ignoreOptional;
-      var Z = CFG.ZONES;
-
-      // ---- 1) 收集缺口
-      var items = [], missingKinds = 0, missingPieces = 0;
+    function gaps(need, owned, guar, opt) {
+      var items = [];
       Object.keys(need).forEach(function (id) {
-        if (skipOptional && CFG.OPTIONAL_IDS[id]) return;
-        var n = need[id];
-        var o = (guar && guar[id]) ? n : (owned[id] || 0);
-        var lack = Math.max(0, n - o);
-        if (lack <= 0) return;
-        items.push({ id: id, lack: lack, need: n, owned: o });
-        missingKinds += 1;
-        missingPieces += lack;
+        if (opt && opt.ignoreOptional && CFG.OPTIONAL_IDS[id]) return;
+        var n = need[id], o = available(id, owned, guar);
+        if (o === Infinity) return;
+        if (n > o) items.push({ id: id, lack: n-o, need: n, owned: o });
       });
+      return items;
+    }
 
-      var plan = assignZones(items);
+    function describe(items, plan) {
+      var missingKinds = items.length;
+      var missingPieces = items.reduce(function (a,x) { return a+x.lack; }, 0);
+      var Z = CFG.ZONES;
       var detail = [], groups = [], acc = {};
       items.forEach(function (it, i) {
         var g = plan.assign[i];
@@ -585,8 +549,6 @@
       Z.forEach(function (z, g) {
         var cs = acc[z.key];
         if (!cs) return;
-        var cubeSum = 0;
-        cs.forEach(function (c) { cubeSum += cube(c); });
         groups.push({ key: z.key, label: z.label, cost: plan.stages[g],
                       rounds: plan.rounds[g], pieces: cs.length });
       });
@@ -594,7 +556,55 @@
       detail.sort(function (a, b) { return b.cost - a.cost; });
 
       return { sum: plan.total, kinds: missingKinds, pieces: missingPieces,
-               detail: detail, groups: groups };
+               detail: detail, groups: groups, plan: plan };
+    }
+
+    function missingCost(need, owned, guar, opt) {
+      var items = gaps(need, owned, guar, opt);
+      return describe(items, assignZones(items));
+    }
+
+    // 黑闪流式筛选。缺口相同的候选复用数值，详情仅在最终入选后展开。
+    function rankKey(need, opt, cutoff) {
+      var items = gaps(need, opt.owned || {}, opt.guaranteed || {}, opt);
+      var key = { kinds:items.length, pieces:items.reduce(function (n,x) { return n+x.lack; },0) };
+      if (opt.sortMode !== 'error') {
+        items.sort(function (a,b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+        var p = prepare(items);
+        if (p.lower > cutoff + 1e-8) return null;
+        key.sum = assignZones(items, p).total;
+      }
+      return key;
+    }
+
+    // 同缺口共享计算。仅当下界严格高于第 K 个可行上界时才淘汰，平局保留。
+    function rank(list, opt, limit) {
+      var byGap = new Map(), cap = Math.min(limit, list.length);
+      if (!cap) return [];
+      list.forEach(function (s) {
+        var items = gaps(s.need, s.owned, s.guar, opt);
+        items.sort(function (a,b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+        var key = items.map(function (it) { return it.id + '*' + it.lack; }).join('|');
+        if (!byGap.has(key)) byGap.set(key, { prepared: prepare(items) });
+        var batch = byGap.get(key);
+        s.score = { kinds: items.length, pieces: items.reduce(function (n,x) { return n+x.lack; },0),
+                    batch: batch, items: items };
+      });
+      if (opt.sortMode === 'error') {
+        list.sort(byError);
+        list = list.slice(0, cap);
+      } else if (list.length > cap) {
+        var bounds = list.map(function (s) { return s.score.batch.prepared.upper; });
+        var threshold = bounds.sort(function (a,b) { return a-b; })[cap-1];
+        list = list.filter(function (s) { return s.score.batch.prepared.lower <= threshold + 1e-8; });
+      }
+      list.forEach(function (s) {
+        var batch = s.score.batch, items = s.score.items;
+        if (!batch.plan) batch.plan = assignZones(items, batch.prepared);
+        s.score = describe(items, batch.plan);
+      });
+      if (opt.sortMode !== 'error') list.sort(byWeight);
+      return list.slice(0, cap);
     }
 
     /** 并列时的次级排序：误差 → 缺失种类数 → 总份数 */
@@ -613,12 +623,19 @@
     /** 备选排序：误差优先 */
     function byError(a, b) { return tieBreak(a, b); }
 
-    return { missingCost: missingCost, missingWeight: missingCost, unitCost: unitCost,
+    return { rank: rank, rankKey: rankKey, missingCost: missingCost, missingWeight: missingCost, unitCost: unitCost,
              assignZones: assignZones,
              bestZone: bestZone, zoneTimes: zoneTimes, stageSplit: stageSplit,
              firstRoundCost: firstRoundCost,
              tieBreak: tieBreak, byWeight: byWeight, byError: byError };
   })();
+
+  // A player's inventory may already include the one fixed pickup.
+  function available(id, owned, guar) {
+    var count = (owned && owned[id]) || 0;
+    if (!guar || !guar[id]) return count;
+    return CFG.isFixed(id) ? Math.max(1, count) : Infinity;
+  }
 
   // ---------------------------------------------------------------- 分区工具
   var Zone = (function () {
@@ -660,7 +677,7 @@
     function pickAlt(ids, owned, guar) {
       var best = ids[0], bestOwn = -1, bestCost = Infinity;
       ids.forEach(function (id) {
-        var o = (guar && guar[id]) ? 99 : (owned[id] || 0);
+        var o = available(id, owned, guar);
         var c = Score.unitCost(id);
         if (o > bestOwn || (o === bestOwn && c < bestCost)) {
           best = id; bestOwn = o; bestCost = c;
@@ -680,8 +697,7 @@
         Object.keys(opt).forEach(function (id) {
           var need = opt[id];
           n += need;
-          if (guar && guar[id]) return;
-          var lack = Math.max(0, need - (owned[id] || 0));
+          var lack = Math.max(0, need - available(id, owned, guar));
           if (lack > 0) c += Score.unitCost(id) * lack;
         });
         if (c < bestCost - 1e-9 || (Math.abs(c - bestCost) < 1e-9 && n < bestSlots)) {
@@ -743,16 +759,12 @@
       };
     }
 
-    /**
-     * 复制链行的提示语
-     *   禁抽：Dn 复制修正时会过量抽取（从第 2 份复制起每份抽一次），靠 Dn 的摆放顺序实现禁抽。
-     *   刷新环：两条链 或 回绕时必须；在法杖末端放刷新环配合条件法术也能规避多数过量抽取。
-     */
+    // 以该条候选实际用到的链数为准。打开多链开关后仍可能搜到单链。
     function hint(dec, ex) {
-      var parts = [];
-      if (dec && dec.chains.length) parts.push('Dn 链需禁抽（靠 Dn 的摆放顺序实现）');
-      if (ex && ex.reset) parts.push('含刷新环：' + ex.resetReason);
-      return parts.join('；');
+      if (dec && dec.chains.length > 1) {
+        return '双链需核对施法块抽数、禁抽和刷新顺序。若需额外多重施法，清单和槽位尚未计入。';
+      }
+      return ex && ex.reset ? '含刷新环：' + ex.resetReason : '';
     }
 
     /** Dn 链文本：D3 → D3 → D2 ⇒ 共 18 份 */
@@ -763,6 +775,7 @@
       var txt = (chains.length ? chains.join(' ＋ ') : '无链') + body +
                 ' ⇒ 共 ' + dec.total + ' ' + unit;
       if (dec.chains.length && !dec.body) txt += '（不含本体）';
+      if (dec.chains.length === 1) txt += ' · 禁抽摆法未列出';
       return txt;
     }
 
@@ -839,23 +852,13 @@
 
           decs.forEach(function (dec) {
             var zones = [];
-            var ex = Chain.extras(dec.chains, 1, wrap);
-
-            // ---- 复制链
-            var copyItems = {};
-            var dn = dnNeed(dec.chains);
-            Object.keys(dn).forEach(function (k) { Zone.add(copyItems, k, dn[k]); });
-            Zone.add(copyItems, 'PHASING_ARC', 1);
-            for (var ti = 0; ti < ex.triggers; ti++) {
-              Zone.add(copyItems, Zone.pickAlt(CFG.TRIGGERS, owned, guar), 1);
+            var optItems = {};
+            var arc = Zone.pickAlt(CFG.ARCS, owned, guar);
+            if (opt.calibrator) {
+              Zone.addCalibCarrier(optItems, owned, guar);
+              Zone.add(optItems, arc);
+              Zone.add(optItems, 'NOLLA');
             }
-            if (ex.reset) Zone.add(copyItems, 'RESET', 1);
-            zones.push(Zone.make('copy', '复制链', copyItems, {
-              note: Chain.note(dec, '份相位') +
-                    (dec.chains.length && !dec.body ? '；本体需用条件法术弃掉' : ''),
-              hint: Chain.hint(dec, ex),
-              wrap: wrap
-            }));
 
             // ---- 额外速度乘数（相位堆太多会把速度乘数压到 0）
             var speedItems = {};
@@ -876,10 +879,13 @@
               if (cb.carrier.needTrigger) Zone.add(reqItems, CFG.CARRIER_TRIGGER, 1);
             }
             if (cb.limiter) Zone.add(reqItems, cb.limiter.id, 1);
-            if (dec.chains.length && !dec.body) Zone.add(reqItems, 'IF_HP', 1);
-            zones.push(Zone.make('req', '必需组件', reqItems, {
-              note: (dec.chains.length && !dec.body) ? '条件-血量用来弃掉修正本体' : ''
+            var placed = copyLayout(dec, null, 'PHASING_ARC', Zone.pickAlt(CFG.TRIGGERS, owned, guar),
+              arc, optItems, opt, cb, reqItems, pEff);
+            if (!placed) return;
+            zones.unshift(Zone.make('copy', '复制链', placed.items, {
+              note: Chain.note(dec, '份相位').replace(' · 禁抽摆法未列出', ''), hint: layoutHint(placed)
             }));
+            zones.push(Zone.make('req', '必需组件', reqItems));
 
             // ---- 载荷（必需：用户可选类型，但选哪种都必需）
             if (payload.length) {
@@ -889,19 +895,14 @@
             }
 
             // ---- 可选组件（校准器 + 零时）
-            var optItems = {};
             if (opt.calibrator) {
-              Zone.add(optItems, Zone.pickAlt(CFG.ARCS, owned, guar), 1);
-              Zone.add(optItems, 'NOLLA', 1);
-            }
-            if (Object.keys(optItems).length) {
               zones.push(Zone.make('optional', '可选组件', optItems, {
                 optional: true, note: '校准器（瞄准用，可手动瞄准省掉）'
               }));
             }
 
             pushSolution(out, {
-              page: 'phase', combo: cb, pPhys: pPhys, pEff: pEff,
+              page: 'phase', combo: cb, wand: placed.wand, layout: placed, calibrator: !!opt.calibrator, pPhys: pPhys, pEff: pEff,
               dist: dist, error: err, dec: dec, zones: zones,
               wrap: wrap, opt: opt, owned: owned, guar: guar
             });
@@ -918,22 +919,128 @@
         if (seen.has(key)) return;
         seen.add(key); uniq.push(s);
       });
-      uniq.sort(opt.sortMode === 'error' ? Score.byError : Score.byWeight);
-      return uniq;
+      return Score.rank(uniq, opt, uniq.length);
     }
 
     return { phase: phase, dnNeed: dnNeed, decomposeCached: decomposeCached };
   })();
 
+  function payloadOrder(payload) {
+    payload = payload || [];
+    if (payload.includes('SWAPPER_PROJECTILE')) {
+      return ['BURST_2'].concat(payload.filter(function (id) {
+        return id !== 'SWAPPER_PROJECTILE' && id !== 'EXPLODING_DEER';
+      }), 'EXPLODING_DEER', 'SWAPPER_PROJECTILE');
+    }
+    if (payload.includes('CASTER_CAST')) return ['CASTER_CAST', 'TELEPORT_PROJECTILE_CLOSER'];
+    if (payload.includes('TRUE_ORBIT')) return ['TRUE_ORBIT', 'ORBIT_LARPA', 'TELEPORT_PROJECTILE_CLOSER'];
+    return payload.slice();
+  }
+
+  function countsOf(order) {
+    var items = {};
+    order.forEach(function (id) { Zone.add(items, id); });
+    return items;
+  }
+
+  // Each multicast spends one draw. Prefer short, already stocked sequences.
+  function topUp(extra, opt, reserved) {
+    if (extra <= 0) return [];
+    var choices = [];
+    for (var q = Math.floor(extra / 3); q >= 0; q--) {
+      var left = extra - q * 3;
+      for (var t = Math.floor(left / 2); t >= 0; t--) {
+        var d = left - t * 2;
+        var ids = Array(q).fill('BURST_4').concat(Array(t).fill('BURST_3'), Array(d).fill('BURST_2'));
+        var items = countsOf(ids), missing = 0;
+        if (reserved) Zone.add(items, 'BURST_2');
+        if (overMaxPerSpell(items, opt.maxPerSpell)) continue;
+        Object.keys(items).forEach(function (id) {
+          missing += Math.max(0, items[id] - ((opt.owned || {})[id] || 0));
+        });
+        choices.push({ids:ids, missing:missing, doubles:d});
+      }
+    }
+    choices.sort(function (a,b) {
+      return a.missing-b.missing || a.ids.length-b.ids.length || a.doubles-b.doubles;
+    });
+    return choices.length ? choices[0].ids : null;
+  }
+
+  function copyLayout(dec, p, target, trigger, arc, calib, opt, combo, req, effective) {
+    var calibrated = !!opt.calibrator;
+    var mult = p && !calibrated ? p.staff : (opt.staffMults || [1])[0];
+    var wand = Tentacle.staffOf(mult);
+    var spec = dec.fixed, wrap = !!opt.wrap, guard = wrap || !!(spec && dec.total === 61);
+    var slime = !!(p && p.slime), chains = dec.chains.length;
+    // The carrier takes one draw. Each pass takes one per chain and one for the original.
+    var draws = (spec ? spec[0] : 1 + (chains + Number(dec.total > 0)) * (wrap ? 2 : 1)) + Number(slime);
+    var initial = calibrated ? (calib.DELAYED_SPELL ? 3 : 1) : wand.draw;
+    var payload = payloadOrder(opt.payload), swap = payload[0] === 'BURST_2';
+    var bursts = topUp(draws - initial, opt, swap);
+    if (!bursts || (calibrated && draws < initial)) return null;
+    var tail = [];
+    if (spec) tail = spec[1].split(' ');
+    else if (dec.total) {
+      if (guard) tail.push('IF_END');
+      dec.chains.forEach(function (chain) {
+        chain.digits.forEach(function (n) { tail.push('DIVIDE_' + n); });
+        tail.push(trigger);
+      });
+      if (!dec.body) tail.push('IF_HP');
+      tail.push(target, 'RESET');
+    }
+    // Excess root draws can repeat a calibrated pair, or apply corrections twice to the same root.
+    var overflow = wand.draw > 1 && !guard && tail.includes('RESET');
+    var duplicate = overflow && calibrated && p && !opt.stopOverflow;
+    var stop = overflow && !duplicate;
+    if (stop) tail.splice(tail.length-1, 0, 'DIVIDE_2');
+    var prefix = guard ? ['IF_HALF'] : [];
+    var order = prefix.slice();
+    if (calibrated) {
+      order.push('NOLLA', arc);
+      order = order.concat(calib.DELAYED_SPELL ? ['DELAYED_SPELL'] :
+        calib.BLACK_HOLE ? ['ADD_DEATH_TRIGGER','BLACK_HOLE'] : ['BLACK_HOLE_DEATH_TRIGGER']);
+    }
+    order = order.concat(bursts);
+    if (p) {
+      var head = ['TENTACLE_TIMER'].concat(payload);
+      // PHASING_ARC multiplies on return. End its recursion before high-speed modifiers.
+      for (var h = 0; h < p.cnt[0]; h++) order.push('PHASING_ARC');
+      if (slime) order.push('SLIMEBALL');
+      else if (p.cnt[0]) order = order.concat(head);
+      Tentacle.SPEED.forEach(function (s, i) {
+        if (i === 0) return;
+        for (var j = 0; j < p.cnt[i]; j++) order.push(s.id);
+      });
+      if (slime || !p.cnt[0]) order = order.concat(head);
+    } else {
+      if (effective > CFG.PHASE.speedZeroAt) order.push('SPEED');
+      if (combo.limiter) order.push(combo.limiter.id);
+      if (req.ADD_DEATH_TRIGGER) order.push('ADD_DEATH_TRIGGER');
+      order.push(req.BLACK_HOLE ? 'BLACK_HOLE' : combo.carrier.id);
+      order = order.concat(payload);
+    }
+    var items = countsOf(prefix.concat(bursts,tail));
+    if (swap) Zone.add(items, 'BURST_2');
+    return {wand:wand, draws:draws, initial:initial, items:items, guard:guard, stop:stop,
+      duplicate:!!duplicate, order:order.concat(tail), note:duplicate ?
+        '余抽会再施放一组触手与载荷。两组独立计算，法力和次数充足时理论距离相同。第二组缺蓝跳牌可能产生不同落点，可勾选「防止重复施放」。' : ''};
+  }
+
+  function layoutHint(layout) {
+    return [layout.guard ? '首次条件间隔须放行。' : '', layout.items.IF_HP ? '血量须高于 25%。' : '',
+      layout.duplicate ? '余抽会重复施放，请核对法力和次数。' : ''].join('');
+  }
+
   /** 统一收尾：合并 need、评分、槽位、超容 */
   function pushSolution(out, s) {
     var need = Zone.flatten(s.zones);
     if (overMaxPerSpell(need, s.opt.maxPerSpell)) return;
-    var score = Score.missingCost(need, s.owned, s.guar, s.opt);
     var slots = Zone.slots(need);
-    var cap = s.staff ? s.staff.cap : 26;
+    var cap = s.wand.cap;
+    if (slots > cap) return;
     s.need = need;
-    s.score = score;
     s.slots = slots;
     s.staffCap = cap;
     s.overCapacity = slots > cap;
@@ -1000,7 +1107,8 @@
                 list.push({ alpha: 1, cnt: cnt.slice(), staff: 1, slime: false, mods: 0 });
                 return;
               }
-              var used = cnt.reduce(function (s, c) { return s + c; }, 0);
+              var used = cnt.reduce(function (s, c) { return s + c; }, Number(sl));
+              if (used > maxMods) return;
               list.push({ alpha: alphaChain(st, sl, cnt), cnt: cnt.slice(),
                           staff: st, slime: sl, mods: used });
             });
@@ -1025,6 +1133,17 @@
       return CFG.STAFFS[0];
     }
 
+    // 每行给出不含黏液球的触手块抽数及载荷之后的槽序。61 的条件起点在整杖首格。
+    // 详见 scripts/analysis/verify_dn_templates.js。多重卡自己也占一抽。
+    var fixed = {
+      32: [4, 'DIVIDE_10 DIVIDE_3 ADD_TRIGGER ADD_TRIGGER FLY_UPWARDS ADD_TRIGGER'],
+      33: [5, 'TAU ADD_TRIGGER DIVIDE_10 TAU ADD_TRIGGER FLY_UPWARDS ADD_TRIGGER'],
+      36: [6, 'TAU TAU ADD_TRIGGER DIVIDE_10 TAU ADD_TRIGGER FLY_UPWARDS ADD_TRIGGER'],
+      37: [3, 'TAU TAU DIVIDE_3 DIVIDE_4 ADD_TRIGGER FLY_UPWARDS ADD_TRIGGER'],
+      45: [5, 'DIVIDE_10 DIVIDE_4 ADD_TRIGGER ADD_TRIGGER TAU ADD_TRIGGER FLY_UPWARDS TAU'],
+      46: [4, 'TAU ADD_TRIGGER DIVIDE_4 DIVIDE_10 ADD_TRIGGER FLY_UPWARDS ADD_TRIGGER'],
+      61: [6, 'ADD_TRIGGER IF_END DIVIDE_10 DIVIDE_3 ADD_TRIGGER IF_HP FLY_UPWARDS RESET']
+    };
     /**
      * 触手页求解
      *   d = 7.92 × 1.2^n × α
@@ -1035,7 +1154,7 @@
       var D = opt.distance;
       var tol = opt.tolerance || 0;
       var Nmax = opt.maxUpDown != null ? opt.maxUpDown : 100;
-      var maxMods = opt.maxSpeedMods != null ? opt.maxSpeedMods : 5;
+      var maxMods = opt.maxSpeedMods != null ? opt.maxSpeedMods : 4;
       var wrap = !!opt.wrap;
       var calibrator = !!opt.calibrator;
       var owned = opt.owned || {};
@@ -1043,6 +1162,10 @@
       var payload = opt.payload || [];
       var maxChains = opt.multiChain ? 2 : 1;
       var flyId = Zone.pickAlt(CFG.FLY, owned, guar);
+      var canPlace = calibrator && !wrap && payload.length === 2 &&
+        CFG.PAYLOADS.grab.every(function (id) { return payload.indexOf(id) >= 0; });
+      var arc = Zone.pickAlt(CFG.ARCS, owned, guar);
+      var trigger = Zone.pickAlt(CFG.TRIGGERS, owned, guar);
       var out = [];
 
       var list = pool(maxMods, calibrator, opt.staffMults);
@@ -1078,26 +1201,28 @@
           var decs = (nPhys > 0)
             ? Solve.decomposeCached(nPhys, { allowBody: opt.allowBody !== false, maxChains: maxChains })
             : [{ chains: [], body: false, total: 0 }];
+          if (canPlace && opt.fixedTemplates && opt.allowBody !== false && fixed[nPhys]) {
+            // 不修改数学分解缓存。模板本体及禁抽方式由具体槽序决定。
+            decs = decs.concat({ chains: [], total: nPhys, fixed: fixed[nPhys] });
+          }
           if (!decs.length) continue;
 
           for (var di = 0; di < decs.length; di++) {
             var dec = decs[di];
             var zones = [];
-            var ex = Chain.extras(dec.chains, 1, wrap);
-
-            // ---- 复制链
-            var copyItems = {};
-            var dn = Solve.dnNeed(dec.chains);
-            Object.keys(dn).forEach(function (k2) { Zone.add(copyItems, k2, dn[k2]); });
-            if (nPhys > 0) Zone.add(copyItems, flyId, 1);
-            for (var ti = 0; ti < ex.triggers; ti++) {
-              Zone.add(copyItems, Zone.pickAlt(CFG.TRIGGERS, owned, guar), 1);
+            var optItems = {};
+            if (calibrator) {
+              if (dec.fixed) Zone.addDeathTrigger(optItems, owned, guar);
+              else Zone.addCalibCarrier(optItems, owned, guar);
+              Zone.add(optItems, arc);
+              Zone.add(optItems, 'NOLLA');
             }
-            if (ex.reset) Zone.add(copyItems, 'RESET', 1);
-            zones.push(Zone.make('copy', '复制链', copyItems, {
-              note: Chain.note(dec, '份上/下飞') +
-                    (dec.chains.length && !dec.body ? '；本体需用条件法术弃掉' : ''),
-              hint: Chain.hint(dec, ex)
+            var placed = copyLayout(dec, p, flyId, trigger, arc, optItems, opt);
+            if (!placed) continue;
+            zones.push(Zone.make('copy', '复制链', placed.items, {
+              note: dec.fixed ? '固定模板 · ' + nPhys + ' 份上飞' :
+                Chain.note(dec, '份上/下飞').replace(' · 禁抽摆法未列出', ''),
+              hint: layoutHint(placed)
             }));
 
             // ---- 额外速度乘数
@@ -1113,17 +1238,7 @@
             // ---- 必需组件（载体 + 回绕用的条件法术）
             var reqItems = {};
             Zone.add(reqItems, 'TENTACLE_TIMER', 1);
-            if (dec.chains.length && !dec.body) Zone.add(reqItems, 'IF_HP', 1);
-            if (wrap) {
-              Zone.add(reqItems, 'IF_HALF', 1);
-              Zone.add(reqItems, 'IF_END', 1);
-            }
-            var reqNote = [];
-            if (dec.chains.length && !dec.body) reqNote.push('条件-血量用来弃掉修正本体');
-            if (wrap) reqNote.push('条件-间隔 / 条件-结束让校准器与速度修正只释放一次');
-            zones.push(Zone.make('req', '必需组件', reqItems, {
-              note: reqNote.join('；')
-            }));
+            zones.push(Zone.make('req', '必需组件', reqItems));
 
             // ---- 载荷（必需：用户可选类型，但选哪种都必需）
             if (payload.length) {
@@ -1133,12 +1248,6 @@
             }
 
             // ---- 可选组件（校准器 + 零时）
-            var optItems = {};
-            if (calibrator) {
-              Zone.addCalibCarrier(optItems, owned, guar);
-              Zone.add(optItems, Zone.pickAlt(CFG.ARCS, owned, guar), 1);
-              Zone.add(optItems, 'NOLLA', 1);
-            }
             if (Object.keys(optItems).length) {
               zones.push(Zone.make('optional', '可选组件', optItems, {
                 optional: true,
@@ -1151,7 +1260,7 @@
               staffMult: p.staff, staff: calibrator ? null : staffOf(p.staff),
               slime: p.slime, cnt: p.cnt.slice(),
               dist: d, error: err, dec: dec, zones: zones,
-              calibrator: calibrator, wrap: wrap, opt: opt,
+              calibrator: calibrator, wrap: wrap, opt: opt, layout: placed, wand: placed.wand,
               owned: owned, guar: guar
             };
             pushSolution(out, sol);
@@ -1160,8 +1269,7 @@
       }
 
       var uniq = dedupe(out);
-      uniq.sort(opt.sortMode === 'error' ? Score.byError : Score.byWeight);
-      return uniq.slice(0, opt.limit || 2000);
+      return Score.rank(uniq, opt, opt.limit || 2000);
     }
 
     return { solve: solve, pool: pool, alphaChain: alphaChain,
@@ -1228,15 +1336,18 @@
     function enumCarrier(car, opt) {
       var plans = [];
       var cnt = new Array(SPEED.length + TIME.length).fill(0);
-      var maxSpeed = opt.maxSpeedMods != null ? opt.maxSpeedMods : 5;
-      var maxTotal = opt.maxCorrections != null ? opt.maxCorrections : 8;
-      var staffs = opt.staffs || [1, 1.25, 1.5];
+      var maxSpeed = opt.maxSpeedMods != null ? opt.maxSpeedMods : 4;
+      var maxTotal = opt.maxCorrections != null ? opt.maxCorrections : 6;
+      // 闪电弹在黑洞的失效触发块内，杖速只作用于外层黑洞。
+      var staffs = car.key === 'lt' ? [1] : Array.from(new Set(opt.staffs || [1, 1.25, 1.5]));
       var slimes = [false, true];
 
       (function walk(idx, left, usedSpeed) {
         if (idx === SPEED.length + TIME.length) {
           staffs.forEach(function (st) {
             slimes.forEach(function (sl) {
+              var corr = cnt.reduce(function (s, c) { return s + c; }, Number(sl));
+              if (sl && (usedSpeed >= maxSpeed || corr > maxTotal)) return;
               var harmIdx = SPEED.length + 1;
               var T = car.baseT + 75 * cnt[SPEED.length] +
                       (car.key === 'lt' ? 281 : 280) * cnt[harmIdx] - 42 * cnt[SPEED.length + 2];
@@ -1248,8 +1359,8 @@
               var v0eff = car.v0 * alpha;
               var nGrad = cnt[1];
               var d = dist(car, v0eff, nGrad, T);
-              var corr = cnt.reduce(function (s, c) { return s + c; }, 0);
-              var p = { carrier: car, cnt: cnt.slice(), staff: st, slime: sl,
+
+              var p = { carrier: car, cnt: cnt.slice(), staff: st, slime: sl, speedCards: usedSpeed + Number(sl),
                         T: T, alpha: alpha, v0eff: v0eff, d: d, corr: corr,
                         nGrad: nGrad, tvar: car.tvar };
               if (car.tvar > 0) {
@@ -1273,6 +1384,87 @@
       return plans;
     }
 
+    // Seven illustrated UBK configurations and two separately labelled variants.
+    // Per block: speed before staff, accelerating shots and lifetime delta.
+    // Optional sixth field is the extra mana per cast measured with a zero-use placeholder.
+    var templates = [
+      ['UBK NG ①', 1.5, 'IF_HALF BLACK_HOLE_DEATH_TRIGGER BURST_3 ADD_DEATH_TRIGGER LIGHTNING PAY IF_END LIFETIME ADD_TRIGGER ACCELERATING_SHOT LINE_ARC RESET',
+        [0.1024,2,75,0.1024,2,75], 'BURST_2 BLOODLUST EXPLODING_DEER SWAPPER_PROJECTILE'],
+      ['UBK NG ②', 1.5, 'ADD_TRIGGER SPEED KANTELE_A ADD_TIMER IF_HALF LIFETIME LINE_ARC BLOOD_MAGIC BLACK_HOLE_DEATH_TRIGGER BURST_4 ADD_DEATH_TRIGGER LIGHTNING PAY IF_END RESET',
+        [6.25,0,300,6.25,0,75], 'BURST_2 BLOODLUST SWAPPER_PROJECTILE EXPLODING_DEER', 100],
+      ['UBK NG ③', 1.5, 'IF_HALF BLACK_HOLE_DEATH_TRIGGER BURST_2 ADD_DEATH_TRIGGER LIGHTNING PAY ADD_TRIGGER LIFETIME ACCELERATING_SHOT IF_END LINE_ARC SPEED RESET',
+        [2,1,75,0.8,1,75], 'BURST_2 BLOODLUST EXPLODING_DEER SWAPPER_PROJECTILE'],
+      ['UBK NG+ ①', 1.25, 'BURST_2 ADD_TIMER SPEED LINE_ARC IF_HALF LIFETIME BLOOD_MAGIC BLACK_HOLE_DEATH_TRIGGER BURST_4 ADD_DEATH_TRIGGER LIGHTNING PAY IF_END RESET',
+        [6.25,0,150,6.25,0,75], 'BLOODLUST BURST_2 EXPLODING_DEER SWAPPER_PROJECTILE', 100],
+      ['UBK NG+ ②', 1.5, 'IF_HALF ACCELERATING_SHOT BLACK_HOLE_DEATH_TRIGGER BURST_3 ADD_DEATH_TRIGGER LIGHTNING PAY ADD_TRIGGER SPEED IF_END BLOOD_MAGIC LINE_ARC LIFETIME RESET',
+        [0.32,1,75,6.25,0,75], 'BURST_2 BLOODLUST EXPLODING_DEER SWAPPER_PROJECTILE', 200],
+      ['UBK NG+ ③', 1.5, 'IF_HALF BLACK_HOLE_DEATH_TRIGGER BURST_3 ADD_DEATH_TRIGGER LIGHTNING PAY EXPLOSIVE_PROJECTILE IF_END LINE_ARC LIFETIME ADD_TRIGGER ACCELERATING_SHOT RESET',
+        [0.1024,2,75,0.0768,2,75], 'BLOODLUST BURST_2 SWAPPER_PROJECTILE EXPLODING_DEER'],
+      ['UBK NG+ ④', 1.5, 'IF_HALF BLACK_HOLE_DEATH_TRIGGER BURST_4 HEAVY_SHOT ADD_DEATH_TRIGGER LIGHTNING PAY ADD_TRIGGER IF_END ADD_TIMER ACCELERATING_SHOT HORIZONTAL_ARC BLOOD_MAGIC LIFETIME RESET',
+        [0.1024,2,75,0.0098304,3,75], 'BLOODLUST BURST_2 EXPLODING_DEER SWAPPER_PROJECTILE', 200],
+      ['衍生 NG · 双渐', 1.5, 'IF_HALF BLACK_HOLE_DEATH_TRIGGER BURST_2 ADD_DEATH_TRIGGER LIGHTNING PAY ADD_TRIGGER LIFETIME SPEED IF_END LINE_ARC ACCELERATING_SHOT RESET',
+        [0.256,2,75,0.8,1,75], 'BURST_2 BLOODLUST EXPLODING_DEER SWAPPER_PROJECTILE'],
+      ['衍生 NG+ · 蓝拳', 1.5, 'IF_HALF LIGHT_SHOT BLACK_HOLE_DEATH_TRIGGER BURST_3 ADD_DEATH_TRIGGER LIGHTNING PAY ADD_TRIGGER SPEED IF_END BLOOD_MAGIC LINE_ARC LIFETIME RESET',
+        [7.5,0,75,6.25,0,75], 'BURST_2 BLOODLUST EXPLODING_DEER SWAPPER_PROJECTILE', 200]
+    ];
+
+    // The article also lists both one-draw wands for NG+ ②. Supply a second root draw for the refresh.
+    [1, 1.25].forEach(function (mult) {
+      var source = templates[4];
+      templates.push([source[0] + ' · 补抽', mult, 'BURST_2 ' + source[2], source[3], source[4], source[5]]);
+    });
+
+    function effect(car, staff, tuple, i) {
+      var T = car.baseT + tuple[i+2], v = car.v0 * staff * tuple[i], grad = tuple[i+1];
+      return {carrier:car, staff:staff, T:T, nGrad:grad, alpha:staff*tuple[i], v0eff:v,
+        d:dist(car,v,grad,T), dLo:dist(car,v,grad,T-car.tvar), dHi:dist(car,v,grad,T+car.tvar)};
+    }
+
+    // Limits count physical speed and lifetime cards in the entire wand, including payloads.
+    function correctionCounts(items) {
+      var speed = SPEED.reduce(function (n,x) { return n+(items[x.id]||0); },items.SLIMEBALL||0);
+      return {speed:speed, total:TIME.reduce(function (n,x) { return n+(items[x.id]||0); },speed)};
+    }
+
+    function fitsCorrections(opt, speed, total) {
+      return speed <= (opt.maxSpeedMods == null ? 4 : opt.maxSpeedMods) &&
+             total <= (opt.maxCorrections == null ? 6 : opt.maxCorrections);
+    }
+
+    function addTemplates(best, opt, bhMin, payload) {
+      if (!opt.classic || !payload.length) return;
+      templates.forEach(function (row) {
+        var staff = Tentacle.staffOf(row[1]);
+        if (opt.staffs && !opt.staffs.includes(staff.mult)) return;
+        var a = effect(CARRIERS.bh, staff.mult, row[3], 0), b = effect(CARRIERS.lt, 1, row[3], 3);
+        var distance = a.d+b.d, error = Math.abs(distance-opt.distance);
+        if (error > (opt.tolerance||0) || a.d < bhMin ||
+            (opt.limitLtSag !== false && b.T-b.carrier.baseT > CFG.LT_MAX_TIME_UP)) return;
+        var swap = payload.includes('SWAPPER_PROJECTILE');
+        var pay = swap ? row[4].split(' ') : payloadOrder(payload);
+        var pattern = row[2];
+        if (row[0].startsWith('衍生')) {
+          pattern = pattern.replace('LINE_ARC', Zone.pickAlt(CFG.ARCS,opt.owned||{},opt.guaranteed||{}));
+          if (opt.maxPerSpell !== 1 && Zone.addDeathTrigger({},opt.owned||{},opt.guaranteed||{}).BLACK_HOLE)
+            pattern = pattern.replace('BLACK_HOLE_DEATH_TRIGGER','ADD_DEATH_TRIGGER BLACK_HOLE');
+        }
+        function addPattern(text, exhausted) {
+          var parts = text.split(' PAY '), before = parts[0].split(' '), after = parts[1].split(' ');
+          var order = before.concat(pay, after), items = countsOf(before.concat(after));
+          var need = countsOf(order), corrections = correctionCounts(need);
+          if (!fitsCorrections(opt, corrections.speed, corrections.total)) return;
+          if (order.length > staff.cap || overMaxPerSpell(need,opt.maxPerSpell)) return;
+          best.push({classic:row[0],bh:a,lt:b,dist:distance,error:error,owned:opt.owned||{},guar:opt.guaranteed||{},
+            need:need, zones:[Zone.make('template','模板实卡',items,{note:'黑洞与闪电弹共用修正。按实际槽位收集。'}),
+              Zone.make('payload','载荷',countsOf(pay),{note:swap?'按模板使用嗜血和鹿诱饵。':'按所选载荷改排。'})],
+            layout:{order:order,exhausted:exhausted,spentManaDelta:row[5],guard:true,note:'黑洞寿命波动下，模型总距离约 ' +
+              Math.round(a.dLo+b.d) + '–' + Math.round(a.dHi+b.d) + ' px。'}});
+        }
+        addPattern(pattern, null);
+        if (pattern.includes('BLOOD_MAGIC')) addPattern(pattern.replace('BLOOD_MAGIC','HEAL_BULLET'), 'HEAL_BULLET');
+      });
+    }
+
     /**
      * 黑闪页求解：黑洞 + 闪电弹 双载体，距离之和逼近目标
      *   两者都必须搭配「追加失效触发」才能作为载体 / 释放载荷。
@@ -1285,18 +1477,72 @@
       var guar = opt.guaranteed || {};
       var payload = opt.payload || [];
       var bhMin = opt.bhMinDist != null ? opt.bhMinDist : CFG.BH_MIN_DIST;
-      var out = [];
-
-      var bh = enumCarrier(CARRIERS.bh, opt);
+      var bh = opt.classic === 'only' ? [] : enumCarrier(CARRIERS.bh, opt);
       var lt = enumCarrier(CARRIERS.lt, opt);
       var ltD = lt.map(function (p) { return p.d; });
 
       var cap = opt.limit || 3000;
+      var best = [], cache = new Map(), last = null;
+      var compare = opt.sortMode === 'error' ? Score.byError : Score.byWeight;
+      var mods = SPEED.concat(TIME);
+      var fixed = { LIGHTNING: 1, ADD_DEATH_TRIGGER: 1 };
+      var nativeHole = opt.maxPerSpell === 1 || !!owned.BLACK_HOLE_DEATH_TRIGGER;
+      if (nativeHole) Zone.add(fixed, 'BLACK_HOLE_DEATH_TRIGGER');
+      else { Zone.add(fixed, 'BLACK_HOLE'); Zone.add(fixed, CFG.CARRIER_TRIGGER); }
+      var payOrder = payloadOrder(payload);
+      payOrder.forEach(function (id) { Zone.add(fixed, id, 1); });
+      var fixedCorr = correctionCounts(fixed), fixedSlots = Zone.slots(fixed);
+      if (overMaxPerSpell(fixed, opt.maxPerSpell)) bh = [];
+
+      // 每批与已有前 K 合并，稳定排序保持同分候选的遍历顺序。
+      function flush() {
+        best.sort(compare);
+        if (best.length >= cap) {
+          best.length = cap;
+          last = best[cap-1];
+        }
+      }
+
+      function addPair(a, b, total, err) {
+        if (last && opt.sortMode === 'error' && err > last.error) return;
+        if (!fitsCorrections(opt, a.speedCards + b.speedCards + fixedCorr.speed,
+            a.corr + b.corr + fixedCorr.total)) return;
+        var slime = Number(a.slime) + Number(b.slime);
+        var counts = [], key;
+        for (var k = 0; k < mods.length; k++) {
+          var n = a.cnt[k] + b.cnt[k];
+          if (opt.maxPerSpell && n + (fixed[mods[k].id] || 0) > opt.maxPerSpell) return;
+          counts.push(n);
+        }
+        if (opt.maxPerSpell && slime + (fixed.SLIMEBALL || 0) > opt.maxPerSpell) return;
+        var doubles = Number(a.slime && a.staff !== 1.5) + Number(b.slime);
+        if (opt.maxPerSpell && doubles + (fixed.BURST_2 || 0) > opt.maxPerSpell) return;
+        if (fixedSlots + a.corr + b.corr + doubles > CFG.STAFF_CAP[a.staff]) return;
+        key = counts.join(',') + '|' + slime + '|' + doubles;
+        var entry = cache.get(key);
+        if (entry === undefined) {
+          var need = Object.assign({}, fixed);
+          for (k = 0; k < mods.length; k++) if (counts[k]) Zone.add(need, mods[k].id, counts[k]);
+          if (slime) Zone.add(need, 'SLIMEBALL', slime);
+          if (doubles) Zone.add(need, 'BURST_2', doubles);
+          var score = Score.rankKey(need, opt, last ? last.score.sum : Infinity);
+          // 第 K 名的分数只会变好，按下界排除的清单无需重新评估。
+          entry = score ? { need:need, score:score } : null;
+          if (cache.size >= 32768) cache.clear();
+          cache.set(key, entry);
+        }
+        if (!entry) return;
+        var s = { bh:a, lt:b, dist:total, error:err, need:entry.need, score:entry.score, owned:owned, guar:guar };
+        if (last && compare(s, last) >= 0) return;
+        best.push(s);
+        if (best.length >= (last ? cap + 1024 : cap)) flush();
+      }
+
       for (var i = 0; i < bh.length; i++) {
         var a = bh[i];
         if (bhMin && a.d < bhMin) continue;          // 黑洞必须飞出加载区
         var need = D - a.d;
-        if (need < 0) break;
+        if (need < -tol) break;
         var lo = lowerBound(ltD, need - tol);
         for (var j = lo; j < lt.length && ltD[j] <= need + tol; j++) {
           var b = lt[j];
@@ -1304,56 +1550,51 @@
           var err = Math.abs(total - D);
           if (err > tol) continue;
 
-          // ---- 黑洞部分
-          var bhItems = {};
-          Zone.add(bhItems, CARRIERS.bh.id, 1);
-          Zone.add(bhItems, CFG.CARRIER_TRIGGER, 1);
-          SPEED.forEach(function (f, k) { if (a.cnt[k]) Zone.add(bhItems, f.id, a.cnt[k]); });
-          TIME.forEach(function (f, k) { if (a.cnt[SPEED.length + k]) Zone.add(bhItems, f.id, a.cnt[SPEED.length + k]); });
-          if (a.slime) Zone.add(bhItems, 'SLIMEBALL', 1);
-
-          // ---- 闪电弹部分
-          var ltItems = {};
-          Zone.add(ltItems, CARRIERS.lt.id, 1);
-          Zone.add(ltItems, CFG.CARRIER_TRIGGER, 1);
-          SPEED.forEach(function (f, k) { if (b.cnt[k]) Zone.add(ltItems, f.id, b.cnt[k]); });
-          TIME.forEach(function (f, k) { if (b.cnt[SPEED.length + k]) Zone.add(ltItems, f.id, b.cnt[SPEED.length + k]); });
-          if (b.slime) Zone.add(ltItems, 'SLIMEBALL', 1);
-
-          var zones = [
-            Zone.make('bh', '必需 · 黑洞修正', bhItems,
-              { note: '黑洞先把载荷送出加载区（≥ ' + CFG.BH_MIN_DIST + ' px）' }),
-            Zone.make('lt', '必需 · 闪电弹修正', ltItems,
-              { note: '闪电弹接力飞完剩下的距离并释放载荷' })
-          ];
-
-          // ---- 载荷（必需：用户可选类型，但选哪种都必需）
-          if (payload.length) {
-            var pItems = {};
-            payload.forEach(function (id) { Zone.add(pItems, id, 1); });
-            zones.push(Zone.make('payload', '载荷', pItems));
-          }
-
-          // 黑洞存在时间随机（±tvar 帧）导致的距离区间
-          var rLo = total, rHi = total;
-          if (a.dLo != null) { rLo = a.dLo + b.d; rHi = a.dHi + b.d; }
-          var sol = {
-            page: 'blackflash', bh: a, lt: b, dist: total, error: err,
-            rangeLo: rLo, rangeHi: rHi,
-            staffMult: a.staff, staff: Tentacle.staffOf(a.staff),
-            zones: zones, opt: opt, owned: owned, guar: guar
-          };
-          pushSolution(out, sol);
-          if (out.length >= cap * 4) break;
+          addPair(a, b, total, err);
         }
       }
-
-      var uniq = dedupe(out, function (s) {
-        return s.bh.cnt.join(',') + '|' + s.bh.staff + s.bh.slime + '|' +
-               s.lt.cnt.join(',') + '|' + s.lt.staff + s.lt.slime;
+      flush();
+      addTemplates(best, opt, bhMin, payload);
+      function carrierOrder(x) {
+        var ids = [];
+        if (x.slime) {
+          if (x.staff !== 1.5) ids.push('BURST_2');
+          ids.push('SLIMEBALL');
+        }
+        mods.forEach(function (f,i) {
+          for (var j = 0; j < x.cnt[i]; j++) ids.push(f.id);
+        });
+        if (nativeHole && x.carrier.key === 'bh') return ids.concat('BLACK_HOLE_DEATH_TRIGGER');
+        return ids.concat(CFG.CARRIER_TRIGGER, x.carrier.id);
+      }
+      best.forEach(function (s) {
+        s.page = 'blackflash';
+        s.corrections = correctionCounts(s.need);
+        s.opt = opt;
+        s.rangeLo = s.bh.dLo + s.lt.d;
+        s.rangeHi = s.bh.dHi + s.lt.d;
+        s.staffMult = s.bh.staff;
+        s.staff = Tentacle.staffOf(s.staffMult);
+        s.wand = s.staff;
+        s.slots = Zone.slots(s.need);
+        s.staffCap = s.staff ? s.staff.cap : 26;
+        s.overCapacity = s.slots > s.staffCap;
+        if (s.classic) return;
+        var outer = carrierOrder(s.bh), inner = carrierOrder(s.lt);
+        s.layout = {order:outer.concat(inner, payOrder)};
+        s.zones = [
+          Zone.make('bh', '必需 · 黑洞修正', countsOf(outer),
+            { note: bhMin ? '黑洞先把载荷送出加载区（≥ ' + bhMin + ' px）' : '' }),
+          Zone.make('lt', '必需 · 闪电弹修正', countsOf(inner),
+            { note: '闪电弹在触发块内飞行，不受法杖速度倍率影响。' })
+        ];
+        if (payload.length) {
+          var pItems = countsOf(payOrder);
+          s.zones.push(Zone.make('payload', '载荷', pItems));
+        }
       });
-      uniq.sort(opt.sortMode === 'error' ? Score.byError : Score.byWeight);
-      return uniq.slice(0, cap);
+      // The top-K cap applies to direct enumeration. Keep every matching template in its actual score order.
+      return Score.rank(best, opt, best.length);
     }
 
     return { solve: solve, dist: dist, alphaChain: alphaChain,
@@ -1367,10 +1608,13 @@
     /** 分区 → 带缺口信息的条目 */
     function blocks(sol, owned, guar) {
       owned = owned || {}; guar = guar || {};
+      var remaining = Object.assign({}, owned);
+      Object.keys(guar).forEach(function (id) { remaining[id] = available(id, owned, guar); });
       return (sol.zones || []).map(function (z) {
         var items = Object.keys(z.items).map(function (id) {
           var n = z.items[id];
-          var o = guar[id] ? n : (owned[id] || 0);
+          var o = Math.min(n, remaining[id] || 0);
+          remaining[id] = (remaining[id] || 0) - o;
           var lack = Math.max(0, n - o);
           return {
             id: id, need: n, owned: o, lack: lack, noName: true,
@@ -1407,39 +1651,22 @@
   function overMaxPerSpell(need, maxPerSpell) {
     if (!maxPerSpell) return false;
     for (var k in need) {
-      if (Object.prototype.hasOwnProperty.call(need, k) && need[k] > maxPerSpell) return true;
+      if (Object.prototype.hasOwnProperty.call(need, k) && !/^DIVIDE_/.test(k) && need[k] > maxPerSpell) return true;
     }
     return false;
   }
 
 
   /* ==========================================================================
-   * Plan —— 搜索策略建议（口径 v7.2，docs/权重口径评估.md §12）
-   *
-   * 单位：1 = 直线穿过 1 个 chunk（512 px）空隙地形的时间。
-   * 每个「session」= 把一处地点走一遍：
-   *   圣山一轮  = 6 座（层 0/1/2/2/3/4，每座 50.5% 法术店 / 49.5% 法杖店）+ 1 眼睛房间
-   *   繁茂一轮  = 只搜上块 42 chunk
-   *   地狱一轮  = 86 chunk（2 chunk 宽 × 43 高）
-   *
-   * ⚠️ 主世界 7 座圣山已搜完 → 第一次进圣山/繁茂就要跨一次平行世界（113.2）。
-   *    一趟平行世界同时补满圣山与繁茂，所以「开世界次数」按两者轮数的较大者算（Score.zoneTimes）。
-   *
-   * 四种策略：
-   *   greedy      —— **按法术分配**：每个缺失法术派到「每单位时间出得最多」的刷点，
-   *                  同一刷点内用 3-范数聚合轮数。这是可行方案里的最优解（与 S 值同一套算式）。
-   *   holy_first  —— 硬性优先：圣山能出的一律先在圣山刷，剩下的才轮到繁茂、地狱。
-   *   fungi_first —— 硬性优先：2/3/4 级先交给繁茂，剩下的给圣山、地狱。
-   *   hell_first  —— 硬性优先：10 级先交给地狱，剩下的给圣山、繁茂。
-   * 三种固定顺序都只在「该区域根本出不了这个法术」时才往下传，所以通常劣于 greedy——
-   * 它们的用处是当对照基线，说明「为什么值得按法术分开刷」。
+   * Plan —— 用相同的区域产出与库存规则对照三种固定优先顺序和精确分配。
+   * 圣山含眼睛房间。繁茂以上区为基准，下区可补足缺口。地狱无需跨界。
    * ========================================================================== */
   var Plan = (function () {
     var ZONES = ['holy', 'fungi', 'hell'];
     var ZONE_CN = { holy: '圣山', fungi: '繁茂', hell: '地狱' };
     var ZONE_EN = { holy: 'holy', fungi: 'fungi', hell: 'hell' };
 
-    // 单轮耗时直接从 CFG.ZONES 取（随玩家模式变化）
+    // 单轮权重直接从 CFG.ZONES 取（随玩家模式变化）
     function sess(z) {
       var found = null;
       CFG.ZONES.forEach(function (x) { if (x.key === z) found = x; });
@@ -1464,8 +1691,9 @@
       2: { 0: 3.1, 1: 20.4, 2: 40.7, 3: 46.9, 4: 53.6, 5: 42.7, 6: 24.4, 10: 6.8 },
       3: { 0: 3.0, 1: 5.3, 2: 6.3, 3: 5.4, 4: 4.2, 5: 3.8, 6: 3.5, 10: 1.0 }
     };
-    // 51 个法术的类型索引（0 投射物 / 1 静态 / 2 修正 / 3 多重施法 / 4 材料 / 5 其他 / 6 功能 / 7 被动）
+    // 法术类型索引（0 投射物 / 1 静态 / 2 修正 / 3 多重施法 / 4 材料 / 5 其他 / 6 功能 / 7 被动）
     var TYPE_OF = {
+      HEAL_BULLET: 0, BURST_2: 3, BURST_3: 3, BURST_4: 3, BLOODLUST: 2, BLOOD_MAGIC: 6, KANTELE_A: 5,
       LIGHT_SHOT: 2, SPEED: 2, ACCELERATING_SHOT: 2, DECELERATING_SHOT: 2, EXPLOSIVE_PROJECTILE: 2, HEAVY_SHOT: 2,
       FIZZLE: 2, PHASING_ARC: 2, SINEWAVE: 2, CHAOTIC_ARC: 2, LIFETIME: 2, LIFETIME_DOWN: 2,
       ZERO_DAMAGE: 2, FLY_UPWARDS: 2, FLY_DOWNWARDS: 2, TENTACLE_TIMER: 0, BLACK_HOLE: 0, BLACK_HOLE_DEATH_TRIGGER: 0,
@@ -1483,7 +1711,9 @@
     /** 法杖渠道：先按类型过滤，再按等级权重 */
     function pWand(id, m) {
       var ty = TYPE_OF[id];
-      if (ty === undefined || ty > 3) return 0;
+      // 所建模的圣山与繁茂通用生成器只把静态投射物放进永久施放槽。
+      // 矿场 level_1_wand.lua 的普通槽特例不属于这些来源。
+      if (ty === undefined || ty === 1 || ty > 3) return 0;
       var den = TIER_W_TYPE[ty] && TIER_W_TYPE[ty][m];
       if (!den) return 0;
       return pShop(id, m) * TIER_W_ALL[m] / den;
@@ -1530,12 +1760,7 @@
       hell_first:  ['hell', 'holy', 'fungi']
     };
 
-    /**
-     * 给一组缺口，返回最佳策略。
-     * label 形如 `hell_first` 或 `greedy:fungi`
-     *   —— greedy 时冒号后是**耗时占比最大的刷点**（不是第一步），它才回答「这个配方主要耗在哪」。
-     */
-    function best(items) {
+    function best(items, allocation) {
       if (!items || !items.length) return null;
       var cand = [];
       Object.keys(ORDERS).forEach(function (k) {
@@ -1543,30 +1768,29 @@
         cand.push({ key: k, label: k, total: r.total, done: r.done });
       });
 
-      // greedy = 按法术分配（与 S 值同一套算式：3-范数 + 共享换世界成本）
-      var g = Score.assignZones(items);
+      var g = allocation || Score.assignZones(items);
       var dom = null, domT = -1, first = null;
       CFG.ZONES.forEach(function (z, gi) {
         if (g.stages[gi] > domT) { domT = g.stages[gi]; dom = z.key; }
         if (first === null && g.rounds[gi] > 1e-9) first = z.key;
       });
-      cand.push({ key: 'greedy', label: 'greedy' + (dom ? ':' + ZONE_EN[dom] : ''),
+      cand.push({ key: 'exact', label: 'exact' + (dom ? ':' + ZONE_EN[dom] : ''),
                   total: g.total, done: true, zone: dom, first: first,
-                  stages: g.stages, rounds: g.rounds, hops: g.hops });
+                  stages: g.stages, rounds: g.rounds, hops: g.hops, lowerVisits: g.lowerVisits });
 
-      // 平手时优先 greedy（它带区域明细，信息更多；固定顺序在这种退化为同一分配时会打平）
+      // 平手时保留带刷点明细的精确解。
       cand.sort(function (a, b) {
         var d = a.total - b.total;
         if (Math.abs(d) > 1e-9) return d;
-        if (a.key === 'greedy') return -1;
-        if (b.key === 'greedy') return 1;
+        if (a.key === 'exact') return -1;
+        if (b.key === 'exact') return 1;
         return 0;
       });
       var top = cand[0];
       top.all = cand;
       top.zoneCN = top.zone ? ZONE_CN[top.zone] : null;
       top.firstCN = top.first ? ZONE_CN[top.first] : null;
-      // 区域明细（弹窗用）：按耗时降序
+      // 区域明细（弹窗用）：按分数降序
       if (top.stages) {
         top.zoneDetail = CFG.ZONES.map(function (z, gi) {
           return { key: z.key, label: z.label, time: top.stages[gi], rounds: top.rounds[gi] };
@@ -1576,7 +1800,22 @@
       return top;
     }
 
-    return { best: best, yields: yields, sess: sess, ZONE_CN: ZONE_CN };
+    // 地狱正常标价。只统计当前分配中实际缺少、计划购买的份数。
+    function hellBudget(detail, byId) {
+      var gold = 0, pieces = 0, lines = [];
+      detail.forEach(function (d) {
+        if (d.zone !== 'hell' || !(d.lack > 0)) return;
+        var raw = byId[d.id] && byId[d.id].price;
+        var price = raw == null || raw === '' || !Number.isFinite(Number(raw)) ? NaN :
+          50 * Math.floor((70000 + 3 * Number(raw)) / 100);
+        lines.push({id:d.id, count:d.lack, gold:d.lack * price});
+        gold += d.lack * price;
+        pieces += d.lack;
+      });
+      return { pieces: pieces, gold: gold, mines: Math.ceil(gold / 250000), lines: lines };
+    }
+
+    return { best: best, yields: yields, sess: sess, hellBudget: hellBudget, ZONE_CN: ZONE_CN };
   })();
 
   function dedupe(list, keyFn) {

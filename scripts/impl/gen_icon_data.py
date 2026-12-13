@@ -31,6 +31,8 @@ def main():
     for rec in data:
         sid = rec["id"]
         path = os.path.join(ICON_DIR, sid + "_48.png")
+        if sid in ("BURST_2", "BURST_3", "BURST_4", "BLOOD_MAGIC", "BLOODLUST", "KANTELE_A", "HEAL_BULLET") and not os.path.exists(path):
+            path = os.path.join(ROOT, "data", "data", "ui_gfx", "gun_actions", sid.lower() + ".png")
         if not os.path.exists(path):
             missing.append(sid)
             continue

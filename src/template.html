@@ -62,8 +62,8 @@
       <button class="link" id="clearOwned">清空</button>
       <button class="link panel-close" id="panelClose" title="收起面板">✕</button>
     </div>
-    <input class="search" id="spellSearch" placeholder="搜索法术名 / ID…">
-    <p class="hint">勾选＝拥有；数量留空按 1 计。常备法术默认视为已有，但仍会显示需要几个。</p>
+    <input class="search" id="spellSearch" placeholder="搜索法术名 / 别名 / ID…">
+    <p class="hint">勾选后留空按 1 张。</p>
     <div class="spell-groups" id="spellGroups"></div>
   </aside>
 
@@ -95,7 +95,7 @@
         </span>
       </label>
       <label class="field">
-        <span>同种法术最多收集</span>
+        <span>同种法术最多收集（Dn 除外）</span>
         <input type="number" id="maxPerSpell" value="3" min="1" step="1">
       </label>
       <label class="chk" title="取消勾选后，校准器 / 零时 / 载荷等可选组件不计入收集难度"><input type="checkbox" id="countOptional" checked> 难度计入可选组件</label>
@@ -119,13 +119,13 @@
     <!-- 各页专属参数 -->
     <div class="page-params" id="pp-tentacle">
       <label class="field"><span>最大上/下飞数</span><input type="number" id="ttMaxUpDown" value="100" min="0"></label>
-      <label class="field" title="按法术个数计：同种 n 个就占 n 个名额"><span>最大速度修正数（含重复）</span><input type="number" id="ttMaxMods" value="5" min="0" max="10"></label>
+      <label class="field" title="按法术个数计：同种 n 个就占 n 个名额"><span>最大速度修正数（含重复）</span><input type="number" id="ttMaxMods" value="4" min="0" max="10"></label>
       <label class="field" id="ttStaffField" title="校准器会规避法杖的隐藏速度倍率，因此两者至多用一个"><span id="ttStaffLabel">法杖速度倍率</span>
         <select id="ttStaff">
           <option value="1">一般法杖 1.0（26 格）</option>
           <option value="1.25">迅捷之杖 1.25（19 格）</option>
           <option value="1.5">多重之杖 1.5（26 格）</option>
-          <option value="any" selected>三种都搜</option>
+          <option value="any" selected>自动选杖</option>
         </select>
       </label>
       <label class="field"><span>载荷</span>
@@ -135,8 +135,10 @@
         </select>
       </label>
       <label class="chk" title="用失效触发投射物 + 瞄准修正间接校准触手（可选，手动瞄准也能打）；启用后法杖倍率不参与计算"><input type="checkbox" id="ttCalibrator" checked> 带校准器（可选）</label>
-      <label class="chk" title="默认只搜一条复制链"><input type="checkbox" id="ttMultiChain"> 启用多复制链</label>
-      <label class="chk"><input type="checkbox" id="ttWrap"> 回绕</label>
+      <label class="chk" title="同时搜索单链和双链。黑洞校准器搭配内在施法和抓取时，可展开双链整杖槽序。"><input type="checkbox" id="ttMultiChain"> 启用多复制链</label>
+      <label class="chk" title="独立搜索 32、33、36、37、45、46、61 份上飞。需带校准器、内在施法和抓取，且关闭整链翻倍。61 份用刷新环。"><input type="checkbox" id="ttTemplates" checked> 固定复制模板</label>
+      <label class="chk" title="按实际初抽判断。需要防止余抽重复施放时才加入 D2，保留主动翻倍。"><input type="checkbox" id="ttStop"> 防止重复施放</label>
+      <label class="chk" title="只搜索整条复制链回绕翻倍的方案。"><input type="checkbox" id="ttWrap"> 整链回绕 ×2</label>
     </div>
 
     <div class="page-params" id="pp-blackflash" hidden>
@@ -145,11 +147,11 @@
           <option value="1">一般法杖 1.0（26 格）</option>
           <option value="1.25">迅捷之杖 1.25（19 格）</option>
           <option value="1.5">多重之杖 1.5（26 格）</option>
-          <option value="any" selected>三种都搜</option>
+          <option value="any" selected>自动选杖</option>
         </select>
       </label>
-      <label class="field"><span>最大修正数</span><input type="number" id="bfMaxCorr" value="8" min="0" max="14"></label>
-      <label class="field" title="按法术个数计：同种 n 个就占 n 个名额"><span>最大速度修正数（含重复）</span><input type="number" id="bfMaxSpeed" value="5" min="0" max="10"></label>
+      <label class="field" title="整杖速度和时间修正的实卡总数，含粘液球。共用同一张只计一次。"><span>最大修正数</span><input type="number" id="bfMaxCorr" value="6" min="0" max="14"></label>
+      <label class="field" title="整杖速度修正的实卡总数，含粘液球和重复卡。"><span>最大速度修正数（含重复）</span><input type="number" id="bfMaxSpeed" value="4" min="0" max="10"></label>
       <label class="field"><span>载荷</span>
         <select id="bfPayload">
           <option value="grab" selected>抓取魔弹 + 内在施法</option>
@@ -157,6 +159,7 @@
           <option value="swap">交换者 + 鹿诱饵 + 伤害修正</option>
         </select>
       </label>
+      <label class="field"><span>黑闪模板</span><select id="bfClassic"><option value="mix">常规与模板</option><option value="only">仅模板（UBK 与衍生）</option><option value="off">仅常规</option></select></label>
       <label class="chk" title="黑洞必须飞出加载区（≥ 2048 px）才能让闪电弹不撞墙"><input type="checkbox" id="bfBhFar" checked> 黑洞远离加载区（≥2048 px）</label>
       <label class="chk" title="闪电弹存在时间过长会因重力严重下垂。开启后只保留时间修正 ≤ +75f 的配置（最多一个蓝表）"><input type="checkbox" id="bfLimitSag" checked> 限制闪电弹下垂（时间修正 ≤ +75f）</label>
     </div>
@@ -170,8 +173,9 @@
           <option value="swap">交换者 + 鹿诱饵 + 伤害修正</option>
         </select>
       </label>
+      <label class="field"><span>法杖初抽 / 容量</span><select id="phStaff"><option value="any">自动选杖</option></select></label>
       <label class="chk" title="校准器只是瞄准辅助，可以手动瞄准省掉"><input type="checkbox" id="phCalibrator" checked> 带校准器（可选）</label>
-      <label class="chk" title="默认只搜一条复制链"><input type="checkbox" id="phMultiChain"> 启用多复制链</label>
+      <label class="chk" title="同时搜索单链和双链。双链需额外核对抽数和禁抽摆法。"><input type="checkbox" id="phMultiChain"> 启用多复制链</label>
       <label class="chk"><input type="checkbox" id="phWrap"> 回绕</label>
     </div>
 
@@ -199,7 +203,7 @@
 
 <footer class="foot">
   <div class="foot-main">
-    <span>数据来源：中文 Noita Wiki（法术等级和生成概率）。相对难度（S值）≈ 预计时间代价：把每个缺失法术指派到最有利的刷点，同一刷点内用 3-范数聚合轮数，再乘单轮时间代价并加上跨平行世界成本，越小越容易凑齐。</span>
+    <span>数据来源：中文 Noita Wiki（法术等级和生成概率）。S 值表示同页配方的相对收集难度，越小越容易凑齐。点击“主要刷点”查看各区所缺法术和分数。</span>
     <span>本工具为社区辅助工具，非官方。</span>
   </div>
   <div class="foot-credit">

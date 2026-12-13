@@ -249,6 +249,23 @@ button.primary:active { transform: translateY(1px); }
 .row.opt .chip { opacity: .82; }
 .chain-note { font-size: 11.5px; color: var(--accent2); margin-left: 4px; }
 .warn-note { color: var(--gold); }
+.chain-example { flex-basis: 100%; font-size: 12px; line-height: 1.65; color: var(--dim); }
+.chain-example summary { color: var(--accent2); cursor: pointer; }
+.chain-example p { margin: 5px 0; }
+.sol > .chain-example { margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--line); }
+.chain-order { display:flex; flex-wrap:wrap; gap:4px; margin:8px 0; }
+.chain-order .slot { display:grid; justify-items:center; gap:2px; padding:3px; width:40px; color:var(--dim);
+  font:11px/1.1 monospace; border:1px solid var(--line); border-radius:5px; background:#161328; touch-action:manipulation; }
+.chain-order .slot:hover, .chain-order .slot:focus-visible { border-color:var(--gold); }
+.slot img { width:32px; height:32px; image-rendering:pixelated; object-fit:contain; }
+.slot-tip { position:fixed; z-index:1200; pointer-events:none; background:#171425; border:1px solid var(--gold);
+  padding:5px 9px; border-radius:5px; color:var(--txt); font-size:13px; box-shadow:0 3px 12px #0008; }
+.gold-chip.plan-chip b { color:var(--gold); }
+.slot:has(.slot-spent) { position:relative; }
+.slot-spent { position:absolute; top:0; right:0; background:#431933; color:#ffe2ae; padding:2px; border-radius:3px; }
+.budget-line { display:grid; align-items:center; grid-template-columns:26px 1fr auto; gap:7px;
+  padding:5px 0; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; }
+.budget-line img { width:26px; height:26px; image-rendering:pixelated; }
 
 .chip {
   display: inline-flex; align-items: center; gap: 5px;
