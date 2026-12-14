@@ -154,14 +154,14 @@
       <label class="field" title="整杖速度修正的实卡总数，含粘液球和重复卡。"><span>最大速度修正数（含重复）</span><input type="number" id="bfMaxSpeed" value="4" min="0" max="10"></label>
       <label class="field"><span>载荷</span>
         <select id="bfPayload">
-          <option value="grab" selected>抓取魔弹 + 内在施法</option>
-          <option value="orbit">抓取魔弹 + 行星环绕 + 环绕拉帕</option>
-          <option value="swap">交换者 + 鹿诱饵 + 伤害修正</option>
+          <option value="swap" selected>交换者 + 鹿诱饵 + 伤害修正</option>
+          <option value="orbit">抓取魔弹 + 行星环绕 + 环绕拉帕 + 沉重一击</option>
         </select>
       </label>
       <label class="field"><span>黑闪模板</span><select id="bfClassic"><option value="mix">常规与模板</option><option value="only">仅模板（UBK 与衍生）</option><option value="off">仅常规</option></select></label>
+      <label class="chk" title="交换鹿专用。定时黑洞配合 M 复用修正，A 调用闪电弹的轨迹修正。额外搜索最多两张黑洞专属修正。"><input type="checkbox" id="bfShare" checked> 搜索 A + M 复用方案</label>
       <label class="chk" title="黑洞必须飞出加载区（≥ 2048 px）才能让闪电弹不撞墙"><input type="checkbox" id="bfBhFar" checked> 黑洞远离加载区（≥2048 px）</label>
-      <label class="chk" title="闪电弹存在时间过长会因重力严重下垂。开启后只保留时间修正 ≤ +75f 的配置（最多一个蓝表）"><input type="checkbox" id="bfLimitSag" checked> 限制闪电弹下垂（时间修正 ≤ +75f）</label>
+      <label class="chk" title="始终使用线性弧或水平轨迹。此项额外限制闪电弹的存在时间。"><input type="checkbox" id="bfLimitSag" checked> 限制闪电弹时间修正 ≤ +75f</label>
     </div>
 
     <div class="page-params" id="pp-phase" hidden>

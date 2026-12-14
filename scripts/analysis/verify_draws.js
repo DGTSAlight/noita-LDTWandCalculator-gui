@@ -45,11 +45,17 @@ async function main(){
     const key=w.mult+' '+seq;
     if(tested.has(key))return;
     tested.add(key);
-    let group=s.classic?'templates':s.page;
+    let group=s.share?'shared':s.classic?'templates':s.page;
     counts[group]=(counts[group]||0)+1;
     const cast=q=>JSON.parse(run(q,w.draw,1,2,0,w.mult,w.cap));
     const shots=cast(seq);
     const effects=xs=>xs.map(r=>[r.half,r.implicit,r.blocks.map(b=>[b.shots,b.fly,b.phase,b.grad,b.caster,b.speed,b.life])]);
+    if(s.share){
+      const limited=cast(seq.replace('BLACK_HOLE_DEATH_TRIGGER','!BLACK_HOLE_DEATH_TRIGGER'));
+      assert(limited.every(r=>r.usesSpent===0&&r.reset===1));
+      assert.equal(s.need.MU,1);assert.equal(s.need.ALPHA,1);
+      assert.equal(s.need.ADD_DEATH_TRIGGER,1);
+    }
     if(exhausted){
       assert.equal(exhausted,'HEAL_BULLET');
       const original=cast(seq.replace('~'+exhausted,'BLOOD_MAGIC'));
@@ -80,6 +86,16 @@ async function main(){
         if(guard)assert.equal(r.half,0);
         if(s.bh){
           assert.equal(b.length,3);
+          assert.equal(b[1].arc,1);
+          assert(!s.need.CASTER_CAST);
+          if(s.need.TRUE_ORBIT){
+            assert.equal(b[2].orbit,1);assert.equal(b[2].larpa,1);assert(near(b[2].speed,0.3));
+          }else assert(b[2].damage!==0);
+          if(s.share){
+            assert.equal(b[0].arc,1);
+            assert.equal(b[2].arc,1);
+            assert(near(b[2].damage,s.need.LINE_ARC?0.2:0.3));
+          }
           for(const [i,c] of [s.bh,s.lt].entries()){
             assert(b[i].shots.includes(i?'lightning':'black_hole'));
             assert(near(c.alpha,b[i].speed));
@@ -119,21 +135,26 @@ async function main(){
     const shared=E.Format.blocks({zones:[{items:{BURST_2:1}},{items:{BURST_2:1}}]},{BURST_2:1},{});
     assert.deepEqual(shared.map(z=>z.items[0].lack),[0,1]);
     assert(E.Tentacle.pool(0,true).every(p=>!p.slime));
-    const mixed=E.BlackFlash.solve({...base,distance:35840,payload:E.CFG.PAYLOADS.grab,classic:true,limit:10});
+    assert.deepEqual(E.BlackFlash.solve({...base,distance:35840,payload:E.CFG.PAYLOADS.grab,classic:true}),[]);
+    const mixed=E.BlackFlash.solve({...base,distance:35840,payload:[...E.CFG.PAYLOADS.swap,'BLOODLUST'],classic:true,limit:10});
     assert.equal(mixed.filter(s=>s.classic).length,5);
     assert(mixed.every((s,i)=>!i||s.score.sum>=mixed[i-1].score.sum));
     for(const distance of [35840,32768]){
       for(const payload of [E.CFG.PAYLOADS.grab,E.CFG.PAYLOADS.orbit,[...E.CFG.PAYLOADS.swap,'BLOODLUST']]){
         const o={...base,distance,payload};
-        const templates=E.BlackFlash.solve({...o,classic:'only'});
-        assert.equal(templates.length,distance===35840?5:13);
-        assert(!templates.some(s=>s.classic==='UBK NG ④'));
-        for(const s of templates.filter(s=>s.classic.startsWith('衍生'))){
-          const mods=E.BlackFlash.SPEED.concat(E.BlackFlash.TIME).filter(x=>s.need[x.id]);
-          assert(mods.length<=3&&mods.every(x=>s.need[x.id]===1&&
-            ['ZERO_DAMAGE','ACCELERATING_SHOT','LIGHT_SHOT','SPEED','LIFETIME','LIFETIME_DOWN'].includes(x.id)));
+        if(!payload.includes('CASTER_CAST')){
+          const out=E.BlackFlash.solve({...o,share:true,classic:'mix'});
+          const templates=out.filter(s=>s.classic);
+          assert.equal(templates.length,distance===35840?5:13);
+          assert(!templates.some(s=>s.classic==='UBK NG ④'));
+          assert.equal(out.some(s=>s.share),payload.includes('SWAPPER_PROJECTILE'));
+          for(const s of templates.filter(s=>s.classic.startsWith('衍生'))){
+            const mods=E.BlackFlash.SPEED.concat(E.BlackFlash.TIME).filter(x=>s.zones[0].items[x.id]);
+            assert(mods.length<=3&&mods.every(x=>s.zones[0].items[x.id]===1&&
+              ['ZERO_DAMAGE','ACCELERATING_SHOT','LIGHT_SHOT','SPEED','LIFETIME','LIFETIME_DOWN'].includes(x.id)));
+          }
+          out.forEach(check);
         }
-        templates.forEach(check);
         for(const staff of [1,1.25,1.5]){
           const opt={...o,staffMults:[staff],staffs:[staff]};
           E.BlackFlash.solve({...opt,limit:12}).forEach(check);
@@ -166,9 +187,21 @@ async function main(){
       }
       examples.push({stop,seq,r});
     }
-    console.log('overflow comparison',examples.map(x=>[x.r[0].mana,x.r[0].blocks[1].speed]));
+    // A sees the first discarded card. Moving an extra Add Expiration Trigger
+    // ahead of the arc switches A's target to an ordinary black hole.
+    const am='IF_HALF MU !BLACK_HOLE_DEATH_TRIGGER ACCELERATING_SHOT ACCELERATING_SHOT LIFETIME ADD_DEATH_TRIGGER LINE_ARC LIGHTNING BURST_2 ALPHA EXPLODING_DEER SWAPPER_PROJECTILE IF_END RESET';
+    for(const arc of ['LINE_ARC','HORIZONTAL_ARC']){
+      const seq=am.replace('LINE_ARC',arc);
+      const test=q=>JSON.parse(run(q,26,1,2,0,1.5,26));
+      const good=test(seq),bad=test(seq.replace('!BLACK_HOLE_DEATH_TRIGGER','ADD_DEATH_TRIGGER !BLACK_HOLE'));
+      assert(good.every(x=>x.usesSpent===0&&x.blocks.length===3&&x.blocks[2].arc===1&&x.blocks[2].damage>0));
+      assert(bad.every(x=>x.usesSpent===1&&x.blocks[2].shots.includes('black_hole')&&!x.blocks[2].arc));
+      examples.push({seq,good,bad});
+    }
+    assert(JSON.parse(run('!BLACK_HOLE_DEATH_TRIGGER LIGHTNING',1,1,1,0,1,26))[0].usesSpent===1);
+    console.log('overflow comparison',examples.filter(x=>x.r).map(x=>[x.r[0].mana,x.r[0].blocks[1].speed]));
     console.log('spent alternatives',substitutions.length,'modifier matches',substitutions.filter(s=>s.modifierMatches).length);
-    assert.equal(substitutions.length,21);
+    assert.equal(substitutions.length,14);
     assert(substitutions.every(s=>!s.modifierMatches));
     const groups={};
     for(const a of finite){

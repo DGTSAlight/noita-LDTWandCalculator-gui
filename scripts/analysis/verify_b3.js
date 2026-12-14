@@ -7,7 +7,7 @@ const byId=Object.fromEntries(spells.map(s=>[s.id,s]));
 const guaranteed=Object.fromEntries(spells.filter(s=>s.guaranteed).map(s=>[s.id,1]));
 const opt={distance:35840,tolerance:200,maxPerSpell:3,maxCorrections:8,maxSpeedMods:5,
   staffs:[1,1.25,1.5],bhMinDist:2048,limit:1000,owned:{},guaranteed,
-  payload:['TELEPORT_PROJECTILE_CLOSER','CASTER_CAST']};
+  payload:[...E.CFG.PAYLOADS.swap,'BLOODLUST']};
 const mods=B.SPEED.concat(B.TIME).map(s=>s.id);
 const sig=x=>[x.staff,x.slime,...x.cnt].join('/');
 function full(o){
@@ -23,6 +23,8 @@ function full(o){
       const b=lt[j],error=Math.abs(a.d+b.d-o.distance);
       if(error>o.tolerance)continue;
       const need={BLACK_HOLE:1,LIGHTNING:1,ADD_DEATH_TRIGGER:2};
+      const arc=E.CFG.ARCS.slice().sort((a,b)=>E.Score.unitCost(a)-E.Score.unitCost(b))[0];
+      need[arc]=1;
       for(const id of o.payload)need[id]=(need[id]||0)+1;
       const doubles=Number(o.payload.includes('SWAPPER_PROJECTILE'))+
         Number(a.slime&&a.staff!==1.5)+Number(b.slime);
@@ -69,7 +71,7 @@ function check(o,limits) {
 }
 const pool=check(opt,[1,1000]);
 assert.equal(pool.length,655);
-assert(Math.abs(Math.min(...pool.map(s=>s.score.sum))-2636.978458549761)<1e-6);
+assert(Math.abs(Math.min(...pool.map(s=>s.score.sum))-1171.7085379398059)<1e-6);
 assert.equal(check({...opt,maxCorrections:6,maxSpeedMods:4},[3,1000]).length,43);
 E.CFG.setMode('expert');
 check({...opt,staffs:[1.5],owned:{LIFETIME:1,LIGHT_SHOT:2},payload:['LIGHT_SHOT','EXPLODING_DEER','SWAPPER_PROJECTILE']},[13,350]);
@@ -83,6 +85,28 @@ const native=B.solve({...tight,owned:{BLACK_HOLE_DEATH_TRIGGER:1}});
 assert(native.length&&native.every(s=>s.need.BLACK_HOLE_DEATH_TRIGGER===1&&s.need.ADD_DEATH_TRIGGER===1&&!s.need.BLACK_HOLE));
 assert(B.solve({...tight,maxCorrections:2,maxSpeedMods:1,classic:'only'}).some(s=>s.classic==='UBK NG ①'));
 assert(!B.solve({...tight,maxCorrections:1,classic:'only'}).some(s=>s.classic==='UBK NG ①'));
+const shared={...tight,share:true,owned:{ALPHA:1,MU:1,LINE_ARC:1}};
+const results=B.solve(shared);
+assert(results.some(s=>s.share));
+assert(results.filter(s=>s.share).every(s=>s.need.LINE_ARC===1&&s.need.MU===1&&s.need.ALPHA===1&&
+  s.need.ADD_DEATH_TRIGGER===1&&s.need.BLACK_HOLE_DEATH_TRIGGER===1&&!s.need.BLACK_HOLE));
+assert(!B.solve({...shared,classic:'only'}).some(s=>s.share));
+assert(!B.solve({...shared,payload:E.CFG.PAYLOADS.orbit}).some(s=>s.share));
+assert(!B.solve({...shared,payload:E.CFG.PAYLOADS.grab}).length);
+assert(B.solve({...shared,limitLtSag:false}).every(s=>s.need.LINE_ARC));
+for(const distance of [35840,32768]){
+  const opts={...opt,distance,share:true,classic:'mix',maxCorrections:6,maxSpeedMods:4};
+  const sharedOnly=owned=>B.solve({...opts,owned}).filter(s=>s.share);
+  const empty=sharedOnly({}),stocked=sharedOnly({ALPHA:1,MU:1});
+  assert.equal(empty.length,distance===35840?56:42);
+  assert(guaranteed.ALPHA&&guaranteed.MU&&guaranteed.TAU);
+  assert.deepEqual(empty.map(s=>s.score.sum),stocked.map(s=>s.score.sum));
+  for(const s of empty){
+    assert(s.need.ALPHA===1&&s.need.MU===1&&s.slots===s.layout.order.length);
+    assert(!s.score.detail.some(x=>x.id==='ALPHA'||x.id==='MU'));
+    assert(!E.Plan.hellBudget(s.score.detail,byId).lines.some(x=>x.id==='ALPHA'||x.id==='MU'));
+  }
+}
 const bill=(n)=>E.Plan.hellBudget([{id:'DIVIDE_10',zone:'hell',lack:n},{id:'CASTER_CAST',zone:'holy',lack:4}],byId);
 assert.deepEqual(bill(7),{gold:249200,mines:1,pieces:7,lines:[{id:'DIVIDE_10',count:7,gold:249200}]});
 assert.deepEqual(bill(8),{gold:284800,mines:2,pieces:8,lines:[{id:'DIVIDE_10',count:8,gold:284800}]});

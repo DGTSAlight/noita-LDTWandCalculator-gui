@@ -11,7 +11,7 @@ for(const row of fs.readFileSync(process.argv[2],'utf8').split(/\r?\n/)){
   aliases.get(name).push(alias);
 }
 const names={
-  FLY_UPWARDS:'延时上冲',FLY_DOWNWARDS:'延时下坠',BLACK_HOLE_DEATH_TRIGGER:'失效触发黑洞',
+  ALPHA:'阿尔法',MU:'缪',FLY_UPWARDS:'延时上冲',FLY_DOWNWARDS:'延时下坠',BLACK_HOLE_DEATH_TRIGGER:'失效触发黑洞',
   IF_HP:'条件 - 低生命值',IF_HALF:'条件 - 间隔',IF_END:'条件 - 结束',
   ADD_TIMER:'追加定时',ADD_DEATH_TRIGGER:'追加失效触发',ADD_TRIGGER:'追加触发',
   DIVIDE_2:'一分为二',DIVIDE_3:'一分为三',DIVIDE_4:'一分为四',DIVIDE_10:'一分为十',

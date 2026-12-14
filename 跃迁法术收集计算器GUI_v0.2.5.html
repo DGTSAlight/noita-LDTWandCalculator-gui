@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>跃迁法术收集计算器 v0.2.4 · Noita</title>
+<title>跃迁法术收集计算器 v0.2.5 · Noita</title>
 <style>
 /* 跃迁法术收集计算器 —— 样式（黑底 + 荧光紫/绿点缀，贴近 Noita 观感） */
 /* 与旧版跃迁计算器（v0.7）保持一致的主题变量 */
@@ -455,7 +455,7 @@ button.primary:active { transform: translateY(1px); }
     <span class="logo">◈</span>
     <div>
       <h1>跃迁法术收集计算器</h1>
-      <p class="sub">勾选你已有的法术，算出还差什么 · v0.2.4</p>
+      <p class="sub">勾选你已有的法术，算出还差什么 · v0.2.5</p>
     </div>
   </div>
   <nav class="tabs" role="tablist">
@@ -566,14 +566,14 @@ button.primary:active { transform: translateY(1px); }
       <label class="field" title="整杖速度修正的实卡总数，含粘液球和重复卡。"><span>最大速度修正数（含重复）</span><input type="number" id="bfMaxSpeed" value="4" min="0" max="10"></label>
       <label class="field"><span>载荷</span>
         <select id="bfPayload">
-          <option value="grab" selected>抓取魔弹 + 内在施法</option>
-          <option value="orbit">抓取魔弹 + 行星环绕 + 环绕拉帕</option>
-          <option value="swap">交换者 + 鹿诱饵 + 伤害修正</option>
+          <option value="swap" selected>交换者 + 鹿诱饵 + 伤害修正</option>
+          <option value="orbit">抓取魔弹 + 行星环绕 + 环绕拉帕 + 沉重一击</option>
         </select>
       </label>
       <label class="field"><span>黑闪模板</span><select id="bfClassic"><option value="mix">常规与模板</option><option value="only">仅模板（UBK 与衍生）</option><option value="off">仅常规</option></select></label>
+      <label class="chk" title="交换鹿专用。定时黑洞配合 M 复用修正，A 调用闪电弹的轨迹修正。额外搜索最多两张黑洞专属修正。"><input type="checkbox" id="bfShare" checked> 搜索 A + M 复用方案</label>
       <label class="chk" title="黑洞必须飞出加载区（≥ 2048 px）才能让闪电弹不撞墙"><input type="checkbox" id="bfBhFar" checked> 黑洞远离加载区（≥2048 px）</label>
-      <label class="chk" title="闪电弹存在时间过长会因重力严重下垂。开启后只保留时间修正 ≤ +75f 的配置（最多一个蓝表）"><input type="checkbox" id="bfLimitSag" checked> 限制闪电弹下垂（时间修正 ≤ +75f）</label>
+      <label class="chk" title="始终使用线性弧或水平轨迹。此项额外限制闪电弹的存在时间。"><input type="checkbox" id="bfLimitSag" checked> 限制闪电弹时间修正 ≤ +75f</label>
     </div>
 
     <div class="page-params" id="pp-phase" hidden>
@@ -623,7 +623,7 @@ button.primary:active { transform: translateY(1px); }
     <span id="pageCredit" hidden></span>
   </div>
   <div class="foot-actions">
-    <a class="foot-btn" id="dl-offline-link" href="./" download="跃迁法术收集计算器GUI_v0.2.4.html">下载本地版</a>
+    <a class="foot-btn" id="dl-offline-link" href="./" download="跃迁法术收集计算器GUI_v0.2.5.html">下载本地版</a>
     <a class="foot-btn github" href="https://github.com/DGTSAlight/noita-LDTWandCalculator-gui" target="_blank" rel="noopener noreferrer">★ Star on GitHub</a>
     <span class="foot-note">本工具为AI辅助生成，请注意鉴别内容真实性</span>
   </div>
@@ -3967,6 +3967,102 @@ button.primary:active { transform: translateY(1px); }
     "9": 0,
     "10": 0
    }
+  },
+  {
+   "id": "ALPHA",
+   "role": "aux",
+   "roles": [
+    "aux"
+   ],
+   "guaranteed": true,
+   "note": "与陶同源，可反复击败古代炼金术师获取，按常备计。",
+   "wiki_page": "初始",
+   "name_official": "阿尔法",
+   "sprite_index": 391,
+   "status": "ok",
+   "type": "其他",
+   "price": "200",
+   "mana": "40",
+   "tiers_raw": {
+    "0": -1,
+    "1": -1,
+    "2": -1,
+    "3": -1,
+    "4": -1,
+    "5": 0.1,
+    "6": 0.2,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": 1
+   },
+   "tiers_pct": {
+    "0": 0,
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0.08,
+    "6": 0.24,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 1.67
+   },
+   "aliases": [
+    "阿尔法",
+    "α",
+    "A",
+    "初始"
+   ]
+  },
+  {
+   "id": "MU",
+   "role": "aux",
+   "roles": [
+    "aux"
+   ],
+   "guaranteed": true,
+   "note": "与陶同源，可反复击败古代炼金术师获取，按常备计。",
+   "wiki_page": "谬",
+   "name_official": "缪",
+   "sprite_index": 395,
+   "status": "ok",
+   "type": "其他",
+   "price": "500",
+   "mana": "120",
+   "tiers_raw": {
+    "0": -1,
+    "1": -1,
+    "2": -1,
+    "3": -1,
+    "4": -1,
+    "5": 0.1,
+    "6": 0.2,
+    "7": -1,
+    "8": -1,
+    "9": -1,
+    "10": 1
+   },
+   "tiers_pct": {
+    "0": 0,
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0.08,
+    "6": 0.24,
+    "7": 0,
+    "8": 0,
+    "9": 0,
+    "10": 1.67
+   },
+   "aliases": [
+    "缪",
+    "μ",
+    "M",
+    "谬"
+   ]
   }
  ]
 }
@@ -4031,6 +4127,8 @@ window.ICON_DATA = {
   "BLOODLUST": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABTklEQVQ4ja2TsWrCUBSGvysSaHHo4iIimUKbLnfQrWMfQMgj+AwZO3XsA/gUTl07WpcouBhDB+lQCqWLQ0wgSzroSW9i0qk/hPy557//PefkXPhP5O5dLg9AoHUoXNYDrcPGzea3KazGpq77KLwtZGnFW4DX+6N49DJXwtWJR0nKZLFSQ8vygAeAVmGQZTPhUZIyHvTzKEkBGA/6OcD15QUAw6xzU8og0DocrdcuwOzzu0h1s4/Z7OOGjhkG4igpH9GlaliHlll/FVGSsosPBReY+jaU6zdP3cUHfMfm6e29ZGzqWwCnrpZO8XpdfMcGwHdsnj++CmPR/xqcejBZrFSUpHi97lk5vmNze9XB1Jd6IMMiJnX9mCxW6iwAx8kyR/gvmOMNxiSqcK6qwaUVb5dZNhtalleknTX/tWLGA61D8y4Il7d5FxpRJ6pb+wGL77XnoP1f/gAAAABJRU5ErkJggg==',
   "KANTELE_A": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAZUlEQVQ4jWNgGLRgZ2vcf2LUMeGSMHcyI8oinAYQC0gyAJu3SDKAWG8xMDAwMHw4PuU/Nj66OEkuQNdMtGJcrmFgYGBgIcaGk/tO4eVj1UxsQsKqmBTNjMiaYNEkYJnDiFPHoAMA0m00se1Ro+oAAAAASUVORK5CYII=',
   "HEAL_BULLET": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAA60lEQVR4nO3YQQqDQAwF0O9nDmKhhS57j+qJ2mV7IvUeXQot1JvYrYsOOhCRP+YtJWaESBIGcM65LRVWiZrvdUyJrw+dydmEOEJcWCNpVbZ/n7dDZX4WIY4QF6wSnctLYkxncq58BQhxhDhCHJFrF2oiu82SbrPEe7z9zd8Pr6TdSb4CxB4GWRXZbVId8ZiPKdN2J/kKEOIIcYQ4Yg9dqJ10gyWDLNZtPrjPvttHBlm2FSBy/YXq6L1Nl7TbxJyKp98LZfELEeIIcYS4YJVoOoCmK3EsxgohjhAX1ki6xi10thXg1h/gnHOQ9gOziisq53HvugAAAABJRU5ErkJggg==',
+  "ALPHA": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAABKUlEQVR4nO2ZPY7CMBSE542QzGGghpuwZ6Bh9yTALeAmUFCxh8GVtyJ4JX5ssImG5Kus6Pk9S2NNRgnQ0/MShgqcjj+L83o4Xq5REUIcQhyr0dT/fu+uPXej1bT0LEIcQpxBpb4TvAlCHEIcq+E8AeFwGWDzqGxf2pEIcQhxBjWcxwKWzVPDvKY7EeIQXXYhH2eeEJpr48brbVNzXMwu02xT2pEIcYiOX6FwXrvRynLqY1zC3o9VgOjai8z/d56vrM1xfeRIPuqZ60jyChDiWO6GW05SCpfpSPIKEOJYqcyTS6mMRIhDdOQKhRK5JaV/TMoseQWIT81C/pXMk0t4PiPJK0CIY205T8rcmFtnkFeAEMfu/Nua1PyqnDgXj84grwDbPkBPD9rlD9M5aajytc05AAAAAElFTkSuQmCC',
+  "MU": 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAABHElEQVR4nO2ZTQ6CMBCFXyckvQyu9SZ6C/EmeAu4ia7lMl3VFWFMqPy1i870W7WJAsl7mY9QoFA4hOEbNzQvtj2z9Xtc2Lq9IDLuc79OT2S6wM9mn4GQOQRJFeK4ofGYw/vbuLSnZ48IuNC9GLZujcgECJlTbf6HMQ+266NMHs0JENRVCD+C2w+vop8m2x+RyUyAoKJCfj5iPkl2SC1KFbNPgKChQpbVww1Nt1dqIXnZ0PU1JEBQKLL9kyQkL80JENRVyB+SWpz3KEkJELRVyG6U2hp5qU6AoFxkyxMmgbxEJUBQXSG/LLUU8hKVAEFzhWxYal1KeYlKgJA5VbQrhT4PJpCXqAQImWNSHLPyM6/Q2dbK+3LKMWuhIJEvtLtme+qEKZsAAAAASUVORK5CYII=',
   "STAFF_125": 'data:image/png;base64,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',
   "STAFF_15": 'data:image/png;base64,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'
 };
@@ -4176,7 +4274,7 @@ window.ICON_DATA = {
       IF_HP: '条件-血量',
       IF_HALF: '条件-间隔',
       IF_END: '条件-结束',
-      GAMMA: '伽马'
+      ALPHA: '阿尔法（A）', MU: '缪（M）', GAMMA: '伽马'
     },
     // 「我的法术」栏里显示的速度乘数 / 时间修正（其余位置不显示）
     SPEED_MULT: {
@@ -5468,6 +5566,76 @@ window.ICON_DATA = {
              total <= (opt.maxCorrections == null ? 6 : opt.maxCorrections);
     }
 
+    // MU reads all modifier cards in deck order. Extra outer cards are then drawn
+    // once more. ALPHA must see the arc first in discarded, before LIGHTNING.
+    function addShared(best, opt, bhMin, inner, arc) {
+      var mods = SPEED.concat(TIME), owned = opt.owned || {}, guar = opt.guaranteed || {};
+      var pay = ['BURST_2','ALPHA','EXPLODING_DEER','SWAPPER_PROJECTILE'];
+      var staffs = Array.from(new Set(opt.staffs || [1,1.25,1.5])).map(Tentacle.staffOf);
+      var extra = [], counts = new Array(mods.length).fill(0);
+      var target = opt.distance, tol = opt.tolerance || 0;
+      inner.forEach(function (b) {
+        if (b.slime || !b.corr || b.d + bhMin > target + tol) return;
+        if (opt.maxPerSpell && b.cnt.some(function (n) { return n > opt.maxPerSpell; })) return;
+        function tryOuter(start, extraSpeed, extraTime, extraGrad) {
+          var T = CARRIERS.bh.baseT + b.T - 1 - b.cnt[6] + 2*extraTime;
+          var grad = b.nGrad + 2*extraGrad;
+          if (T > 0) staffs.forEach(function (staff) {
+            if (!staff || (staff.draw === 1 && opt.maxPerSpell === 1)) return;
+            var v = staff.mult;
+            // Do not reorder multipliers across the speed cap.
+            for (var j = 0; j < extraSpeed; j++) v = clampStep(v, mods[extra[j]].v);
+            for (var k = 0; k < SPEED.length; k++) {
+              for (var n = 0; n < b.cnt[k]; n++) v = clampStep(v, SPEED[k].v);
+            }
+            for (j = 0; j < extraSpeed; j++) v = clampStep(v, mods[extra[j]].v);
+            var car = CARRIERS.bh, speed = car.v0*v, d = dist(car,speed,grad,T);
+            var error = Math.abs(d+b.d-target);
+            if (d < bhMin || error > tol) return;
+            var mult = staff.draw > 1;
+            var outer = [mult ? 'IF_HALF' : 'BURST_2','MU'].concat(
+              extra.map(function (i) { return mods[i].id; }), 'BLACK_HOLE_DEATH_TRIGGER');
+            var ltOrder = [];
+            mods.forEach(function (m,i) {
+              for (var n = 0; n < b.cnt[i]; n++) ltOrder.push(m.id);
+            });
+            ltOrder.push('ADD_DEATH_TRIGGER',arc,'LIGHTNING');
+            var tail = mult ? ['IF_END','RESET'] : ['RESET'];
+            var order = outer.concat(ltOrder,pay,tail), need = countsOf(order);
+            if (order.length > staff.cap || overMaxPerSpell(need,opt.maxPerSpell)) return;
+            var a = {carrier:car,staff:staff.mult,T:T,nGrad:grad,alpha:v,v0eff:speed,d:d,
+              cnt:b.cnt.map(function (n,i) { return n+2*counts[i]; }),
+              dLo:dist(car,speed,grad,T-car.tvar),dHi:dist(car,speed,grad,T+car.tvar)};
+            best.push({share:true,bh:a,lt:b,dist:d+b.d,error:error,owned:owned,guar:guar,need:need,
+              zones:[Zone.make('bh','黑洞与复用',countsOf(outer),{note:'M 复制全部修正。' +
+                (extra.length ? 'M 与定时黑洞之间的修正生效两次。' : '')}),
+                Zone.make('lt','闪电弹修正',countsOf(ltOrder),{note:'追加失效与闪电弹之间只放轨迹修正，供 A 调用。'}),
+                Zone.make('payload','交换鹿',countsOf(pay),{note:'A 提供伤害修正。A、M 与陶同源，均按常备计。'}),
+                Zone.make('guard','结束预载',countsOf(tail))],
+              layout:{order:order,guard:mult,note:'必须用定时黑洞。不要在前面加入其他追加触发或会提前弃牌的法术。'}});
+          });
+          // Search the shared family plus up to two physical outer-only modifiers.
+          if (extra.length === 2) return;
+          for (var i=start; i<mods.length; i++) {
+            if (opt.maxPerSpell && counts[i]+b.cnt[i] >= opt.maxPerSpell) continue;
+            var ns = extraSpeed + Number(i<SPEED.length);
+            if (!fitsCorrections(opt,b.speedCards+ns,b.corr+extra.length+1)) continue;
+            extra.push(i); counts[i]++;
+            tryOuter(i,ns,extraTime+(mods[i].delta||0),extraGrad+Number(!!mods[i].grad));
+            counts[i]--; extra.pop();
+          }
+        }
+        tryOuter(0,0,0,0);
+      });
+    }
+
+    function blackFlashPayload(payload) {
+      if (payload.includes('TRUE_ORBIT')) {
+        return ['TRUE_ORBIT','ORBIT_LARPA','HEAVY_SHOT','TELEPORT_PROJECTILE_CLOSER'];
+      }
+      return payloadOrder(payload);
+    }
+
     function addTemplates(best, opt, bhMin, payload) {
       if (!opt.classic || !payload.length) return;
       templates.forEach(function (row) {
@@ -5478,7 +5646,7 @@ window.ICON_DATA = {
         if (error > (opt.tolerance||0) || a.d < bhMin ||
             (opt.limitLtSag !== false && b.T-b.carrier.baseT > CFG.LT_MAX_TIME_UP)) return;
         var swap = payload.includes('SWAPPER_PROJECTILE');
-        var pay = swap ? row[4].split(' ') : payloadOrder(payload);
+        var pay = swap ? row[4].split(' ') : blackFlashPayload(payload);
         var pattern = row[2];
         if (row[0].startsWith('衍生')) {
           pattern = pattern.replace('LINE_ARC', Zone.pickAlt(CFG.ARCS,opt.owned||{},opt.guaranteed||{}));
@@ -5492,8 +5660,8 @@ window.ICON_DATA = {
           if (!fitsCorrections(opt, corrections.speed, corrections.total)) return;
           if (order.length > staff.cap || overMaxPerSpell(need,opt.maxPerSpell)) return;
           best.push({classic:row[0],bh:a,lt:b,dist:distance,error:error,owned:opt.owned||{},guar:opt.guaranteed||{},
-            need:need, zones:[Zone.make('template','模板实卡',items,{note:'黑洞与闪电弹共用修正。按实际槽位收集。'}),
-              Zone.make('payload','载荷',countsOf(pay),{note:swap?'按模板使用嗜血和鹿诱饵。':'按所选载荷改排。'})],
+            need:need, zones:[Zone.make('template','模板实卡',items),
+              Zone.make('payload','载荷',countsOf(pay))],
             layout:{order:order,exhausted:exhausted,spentManaDelta:row[5],guard:true,note:'黑洞寿命波动下，模型总距离约 ' +
               Math.round(a.dLo+b.d) + '–' + Math.round(a.dHi+b.d) + ' px。'}});
         }
@@ -5504,7 +5672,7 @@ window.ICON_DATA = {
 
     /**
      * 黑闪页求解：黑洞 + 闪电弹 双载体，距离之和逼近目标
-     *   两者都必须搭配「追加失效触发」才能作为载体 / 释放载荷。
+     *   闪电弹必须带轨迹约束，黑洞也可使用原生失效触发。
      */
     function solve(opt) {
       opt = opt || {};
@@ -5512,7 +5680,11 @@ window.ICON_DATA = {
       var tol = opt.tolerance || 0;
       var owned = opt.owned || {};
       var guar = opt.guaranteed || {};
-      var payload = opt.payload || [];
+      var payload = opt.payload || CFG.PAYLOADS.swap.concat('BLOODLUST');
+      if (payload.includes('CASTER_CAST') ||
+          (payload.includes('TELEPORT_PROJECTILE_CLOSER') && !payload.includes('TRUE_ORBIT'))) return [];
+      if (payload.includes('SWAPPER_PROJECTILE') && !payload.some(function (id) { return CFG.DAMAGE_MODS.includes(id); }))
+        payload = payload.concat('BLOODLUST');
       var bhMin = opt.bhMinDist != null ? opt.bhMinDist : CFG.BH_MIN_DIST;
       var bh = opt.classic === 'only' ? [] : enumCarrier(CARRIERS.bh, opt);
       var lt = enumCarrier(CARRIERS.lt, opt);
@@ -5526,7 +5698,9 @@ window.ICON_DATA = {
       var nativeHole = opt.maxPerSpell === 1 || !!owned.BLACK_HOLE_DEATH_TRIGGER;
       if (nativeHole) Zone.add(fixed, 'BLACK_HOLE_DEATH_TRIGGER');
       else { Zone.add(fixed, 'BLACK_HOLE'); Zone.add(fixed, CFG.CARRIER_TRIGGER); }
-      var payOrder = payloadOrder(payload);
+      var payOrder = blackFlashPayload(payload);
+      var arc = Zone.pickAlt(CFG.ARCS.filter(function (id) { return !payOrder.includes(id); }), owned, guar);
+      Zone.add(fixed, arc);
       payOrder.forEach(function (id) { Zone.add(fixed, id, 1); });
       var fixedCorr = correctionCounts(fixed), fixedSlots = Zone.slots(fixed);
       if (overMaxPerSpell(fixed, opt.maxPerSpell)) bh = [];
@@ -5592,6 +5766,9 @@ window.ICON_DATA = {
       }
       flush();
       addTemplates(best, opt, bhMin, payload);
+      if (opt.share && opt.classic !== 'only' && payload.includes('SWAPPER_PROJECTILE')) {
+        addShared(best, opt, bhMin, lt, arc);
+      }
       function carrierOrder(x) {
         var ids = [];
         if (x.slime) {
@@ -5602,6 +5779,7 @@ window.ICON_DATA = {
           for (var j = 0; j < x.cnt[i]; j++) ids.push(f.id);
         });
         if (nativeHole && x.carrier.key === 'bh') return ids.concat('BLACK_HOLE_DEATH_TRIGGER');
+        if (x.carrier.key === 'lt') return ids.concat(CFG.CARRIER_TRIGGER, arc, x.carrier.id);
         return ids.concat(CFG.CARRIER_TRIGGER, x.carrier.id);
       }
       best.forEach(function (s) {
@@ -5616,14 +5794,14 @@ window.ICON_DATA = {
         s.slots = Zone.slots(s.need);
         s.staffCap = s.staff ? s.staff.cap : 26;
         s.overCapacity = s.slots > s.staffCap;
-        if (s.classic) return;
+        if (s.classic || s.share) return;
         var outer = carrierOrder(s.bh), inner = carrierOrder(s.lt);
         s.layout = {order:outer.concat(inner, payOrder)};
         s.zones = [
           Zone.make('bh', '必需 · 黑洞修正', countsOf(outer),
             { note: bhMin ? '黑洞先把载荷送出加载区（≥ ' + bhMin + ' px）' : '' }),
           Zone.make('lt', '必需 · 闪电弹修正', countsOf(inner),
-            { note: '闪电弹在触发块内飞行，不受法杖速度倍率影响。' })
+            { note: '用线性弧或水平轨迹抑制闪电弹下垂。内层不受杖速影响。' })
         ];
         if (payload.length) {
           var pItems = countsOf(payOrder);
@@ -5738,7 +5916,7 @@ window.ICON_DATA = {
       CASTER_CAST: 6, SWAPPER_PROJECTILE: 0, EXPLODING_DEER: 0, DAMAGE: 2, LINE_ARC: 2, NOLLA: 2,
       RESET: 6, ADD_TRIGGER: 5, ADD_TIMER: 5, ADD_DEATH_TRIGGER: 5, DELAYED_SPELL: 1, IF_HP: 5,
       TAU: 5, DIVIDE_2: 5, DIVIDE_3: 5, DIVIDE_4: 5, DIVIDE_10: 5, SLIMEBALL: 0,
-      GAMMA: 5, MEGALASER: 0, QUANTUM_SPLIT: 2, X_RAY: 6, IF_HALF: 5, IF_END: 5,
+      ALPHA: 5, MU: 5, GAMMA: 5, MEGALASER: 0, QUANTUM_SPLIT: 2, X_RAY: 6, IF_HALF: 5, IF_END: 5,
       TRUE_ORBIT: 2, ORBIT_LARPA: 2, HORIZONTAL_ARC: 2
     };
 
@@ -5986,7 +6164,7 @@ window.ICON_DATA = {
     row.appendChild(img);
 
     row.appendChild(el('span', 'nm', s.id === 'HEAL_BULLET' ? '治疗魔弹（0 次占位）' : dispName(s.id)));
-    if (s.id === 'HEAL_BULLET') row.title = '治疗魔弹的 20 次用完后可占位。已有其他合适的 0 次法术也可勾选，勿与载体重复计数。';
+    if (s.id === 'HEAL_BULLET') row.title = '未勾选时按治疗魔弹估算收集难度。已有其他合适的 0 次法术也可勾选，勿与载体重复计数。';
     // 只在「我的法术」栏显示速度乘数 / 时间修正
     var mult = LDT.CFG.SPEED_MULT[s.id];
     var delta = LDT.CFG.TIME_DELTA[s.id];
@@ -6003,22 +6181,20 @@ window.ICON_DATA = {
 
     var num = el('input');
     num.type = 'number';
+    num.name = 'count-' + s.id + '-' + role;
     num.min = '1';
     num.inputMode = 'numeric';
     num.title = '已有数量（留空按 1）';
     num.addEventListener('click', function (e) { e.stopPropagation(); });
     num.addEventListener('input', function () {
-      quantities[s.id] = num.value;
-      if (owned[s.id]) owned[s.id] = Math.max(1, Math.floor(+num.value || 1));
-      refreshAll(s.id);
+      syncInventory();
     });
 
     var chk = el('input');
     chk.type = 'checkbox';
+    chk.name = 'owned-' + s.id + '-' + role;
     chk.addEventListener('change', function () {
-      if (chk.checked) owned[s.id] = Math.max(1, Math.floor(+num.value || 1));
-      else delete owned[s.id];
-      refreshAll(s.id);
+      syncInventory();
     });
 
     row.appendChild(num);
@@ -6038,11 +6214,34 @@ window.ICON_DATA = {
     var on = !!owned[id];
     row.classList.toggle('on', on);
     if (row._chk) row._chk.checked = on;
-    if (row._num && row._num !== document.activeElement) row._num.value = quantities[id] || '';
+    if (row._num && row._num.value !== (quantities[id] || '')) row._num.value = quantities[id] || '';
   }
 
   /* ------------------------------------------------------------ 参数 */
+  // History restoration can change fields without firing input/change, even after pageshow.
+  // If only one copy of a multi-role field changed, use that copy and mirror it.
+  function syncInventory() {
+    var changed = false;
+    Object.keys(rowsById).forEach(function (id) {
+      var rows = rowsById[id], prev = quantities[id] || '';
+      var toggled = rows.find(function (r) { return r._chk.checked !== !!owned[id]; });
+      var edited = rows.find(function (r) { return r._num.value !== prev; });
+      if (!toggled && !edited) return;
+      var on = (toggled || rows[0])._chk.checked;
+      var value = edited ? edited._num.value : prev;
+      quantities[id] = value;
+      if (on) owned[id] = Math.max(1, Math.floor(+value || 1));
+      else delete owned[id];
+      refreshAll(id);
+      changed = true;
+    });
+    return changed;
+  }
+
   function readOpts() {
+    syncInventory();
+    LDT.CFG.setMode($('#playerMode').value);
+    syncCalib();
     LDT.Weights.build(SPELLS, { scheme: 'pct' });
 
     var D = targetDistance();
@@ -6077,7 +6276,9 @@ window.ICON_DATA = {
       common.maxCorrections = Math.max(0, +$('#bfMaxCorr').value || 0);
       common.maxSpeedMods = Math.max(0, +$('#bfMaxSpeed').value || 0);
       common.staffs = staffMultsOf('#bfStaff');
-      common.payload = payloadOf('#bfPayload');
+      common.payload = $('#bfPayload').value === 'orbit' ? LDT.CFG.PAYLOADS.orbit.slice()
+        : LDT.CFG.PAYLOADS.swap.concat([pickDamageMod()]);
+      common.share = $('#bfShare').checked && !$('#bfShare').disabled;
       common.bhMinDist = $('#bfBhFar').checked ? LDT.CFG.BH_MIN_DIST : 0;
       common.limitLtSag = $('#bfLimitSag').checked;
       common.limit = 1000;
@@ -6170,8 +6371,9 @@ window.ICON_DATA = {
       gold.onclick = function () { showBudget(bill); };
       head.appendChild(gold);
     }
+    if (sol.share) head.appendChild(badge('A + M 复用', 'gold'));
     if (sol.classic) head.appendChild(badge(sol.classic, 'gold'));
-    if (sol.layout.exhausted) head.appendChild(badge('0 次治疗魔弹替代血魔法', 'warn'));
+    if (sol.layout.exhausted) head.appendChild(badge('0 次占位 · 多耗 ' + sol.layout.spentManaDelta + ' 法力', 'warn'));
     if (sol.bh) head.appendChild(badge('修正 ' + sol.corrections.total + ' 张，含速度 ' + sol.corrections.speed + ' 张', ''));
     head.appendChild(metric('缺失', sol.score.kinds + ' 种 / ' + sol.score.pieces + ' 个', ''));
     head.appendChild(metric('槽位', sol.slots + ' / ' + (sol.staffCap || 26) + ' 格', ''));
@@ -6217,12 +6419,15 @@ window.ICON_DATA = {
       card.appendChild(row);
     });
     if (sol.layout.order.some(function (id, i, a) { return id === 'BLACK_HOLE' && a[i-1] === 'ADD_DEATH_TRIGGER'; })) {
-      card.appendChild(el('div', 'chain-note', '「追加失效触发 → 黑洞」可直接换成一张「定时黑洞」（失效触发黑洞），节省 1 格。'));
+      card.appendChild(el('div', 'chain-note', '追加失效触发会消耗黑洞次数，建议尽快换成定时黑洞，省 1 格。'));
     }
     if (sol.layout.exhausted || sol.need.BLOOD_MAGIC) {
       card.appendChild(el('div', 'chain-note', sol.layout.exhausted
-        ? '治疗魔弹须用完 20 次，「无限法术」不会取消次数限制。已有其他 0 次投射物、静态投射物、材料或功能法术，也可勾选「治疗魔弹（0 次占位）」。仍占 1 格，每轮多耗 ' + sol.layout.spentManaDelta + ' 法力。'
-        : '血魔法可换成已耗尽的治疗魔弹、黑洞或活力之环。请保留这一格，每轮多耗 ' + sol.layout.spentManaDelta + ' 法力。'));
+        ? '治疗魔弹次数需全部用完。建议用血魔法代替 0 次治疗魔弹。已有其他 0 次投射物、静态投射物或材料，也可勾选「0 次占位」。'
+        : '血魔法可用 0 次治疗魔弹替代，仍占 1 格，每轮多耗 ' + sol.layout.spentManaDelta + ' 法力。'));
+    }
+    if (sol.bh && sol.need.TRUE_ORBIT) {
+      card.appendChild(el('div', 'chain-note', '沉重一击将抓取初速降至 30%，也会增加伤害。'));
     }
     appendSlotOrder(card, sol);
     return card;
@@ -6534,6 +6739,10 @@ window.ICON_DATA = {
       if (state.page === 'tentacle') ok('触手页：相位在速度修正里（不在复制链）', !inCopy);
 
       if (state.page === 'blackflash') {
+        ok('闪电弹含轨迹约束，抓取载荷有减速', s.every(function (x) {
+          return (x.need.LINE_ARC || x.need.HORIZONTAL_ARC) && !x.need.CASTER_CAST &&
+            (!x.need.TRUE_ORBIT || x.need.HEAVY_SHOT);
+        }));
         ok('黑洞与闪电弹均有失效触发', s.every(function (x) {
           return (x.need.ADD_DEATH_TRIGGER || 0) >= (x.need.BLACK_HOLE_DEATH_TRIGGER ? 1 : 2);
         }));
@@ -6592,6 +6801,13 @@ window.ICON_DATA = {
     $('#resultStat').textContent = '尚未计算';
     $('#selftestOut').textContent = '';   // 切页重置自检输出
     renderResults();
+  }
+
+  function syncCalib() {
+    var on = $('#ttCalibrator').checked;
+    $('#ttTemplates').disabled = !on || $('#ttWrap').checked || $('#ttPayload').value !== 'grab';
+    $('#ttStaffLabel').textContent = on ? '法杖' : '法杖速度倍率与初抽';
+    $('#bfShare').disabled = $('#bfPayload').value === 'orbit' || $('#bfClassic').value === 'only';
   }
 
   function init() {
@@ -6681,16 +6897,28 @@ window.ICON_DATA = {
         field.add(new Option(s.label + '（初抽 ' + s.draw + '，' + s.cap + ' 格）', String(s.mult)));
       });
     });
-    function syncCalib() {
-      var on = $('#ttCalibrator').checked;
-      $('#ttTemplates').disabled = !on || $('#ttWrap').checked || $('#ttPayload').value !== 'grab';
-      $('#ttStaffLabel').textContent = on ? '法杖' : '法杖速度倍率与初抽';
+    $('#bfPayload').addEventListener('change', syncCalib);
+    $('#bfClassic').addEventListener('change', syncCalib);
+    function restoreControls() {
+      syncCalib();
+      $('#customDistWrap').hidden = $('#targetDist').value !== 'custom';
+      state.pageSize = +$('#pageSize').value;
+      tolMode = $('#tolMode').value;
+      var changed = syncInventory();
+      if (state.sols.length && (changed || LDT.CFG.MODE !== $('#playerMode').value)) solve();
+      else LDT.CFG.setMode($('#playerMode').value);
     }
+    function afterRestore() { setTimeout(restoreControls, 0); }
+    window.addEventListener('pageshow', afterRestore);
+    window.addEventListener('popstate', afterRestore);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) afterRestore();
+    });
     $('#ttCalibrator').addEventListener('change', syncCalib);
     $('#ttStaff').addEventListener('change', syncCalib);
     $('#ttWrap').addEventListener('change', syncCalib);
     $('#ttPayload').addEventListener('change', syncCalib);
-    syncCalib();
+    restoreControls();
 
     updateCredit(state.page);
     renderResults();

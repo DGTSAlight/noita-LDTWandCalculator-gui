@@ -100,7 +100,7 @@ for(const mode of ['default','expert']) {
   const single={...common,calibrator:true,multiChain:false,wrap:false};
   const sols=[
     E.Tentacle.solve({...single,maxUpDown:100,maxSpeedMods:5,staffMults:[1,1.25,1.5],limit:3000}),
-    E.BlackFlash.solve({...common,maxCorrections:8,maxSpeedMods:5,staffs:[1,1.25,1.5],bhMinDist:2048,limit:1000}),
+    E.BlackFlash.solve({...common,payload:[...E.CFG.PAYLOADS.swap,'BLOODLUST'],maxCorrections:8,maxSpeedMods:5,staffs:[1,1.25,1.5],bhMinDist:2048,limit:1000}),
     E.Solve.phase({...single,maxPhases:1600})
   ];
   const seen=new Set(), reduced=new Map();

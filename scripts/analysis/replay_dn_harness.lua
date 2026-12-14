@@ -8,7 +8,11 @@ function dofile_once(name)
     if not done[name] then done[name]=true;dofile(name) end
 end
 dofile('data/scripts/gun/gun.lua')
-local hp,stats,stack,origin,blocked
+local hp,stats,stack,origin,blocked,usesSpent
+function ActionUsesRemainingChanged(slot,remaining)
+    usesSpent=usesSpent+1
+    return true
+end
 local implicit,empty,refreshed,half
 local vanillaDraw=draw_action
 function draw_action(reload)
@@ -42,7 +46,6 @@ function OnNotEnoughManaForAction()
     skipped=skipped+1
     assert(skipped<100,'unexpected mana loop')
 end
-function ActionUsesRemainingChanged() return true end
 function GetUpdatedEntityID() return 1 end
 function EntityGetComponent(_,kind) assert(kind=='DamageModelComponent');return {1} end
 function ComponentSetValue2(_,k,v) assert(k=='hp');hp=v end
@@ -106,13 +109,14 @@ function test_shots(seq,draw,health,times,half0,staff,capacity,budget)
     for word in seq:gmatch('%S+') do
         i=i+1
         local exhausted = word:match('^~(.+)$')
-        _add_card_to_deck(exhausted or ids[word] or word,i,(exhausted or word=='K') and 0 or -1,true)
+        local limited = word:match('^!(.+)$')
+        _add_card_to_deck(exhausted or limited or ids[word] or word,i,limited and 3 or (exhausted or word=='K') and 0 or -1,true)
         assert(#deck==i,word)
         instrument(deck[i])
     end
     local result={}
     for n=1,times do
-        stats={};stack={};origin=0;blocked=0;implicit=0;empty=0;refreshed=0
+        usesSpent=0;stats={};stack={};origin=0;blocked=0;implicit=0;empty=0;refreshed=0
         skipped=budget and 0 or nil
         _start_shot(budget or 100000)
         _draw_actions_for_shot(true)
@@ -129,11 +133,14 @@ function test_shots(seq,draw,health,times,half0,staff,capacity,budget)
             local counts={}
             for k,v in pairs(row.sources) do counts[#counts+1]=quote(k)..':'..v end
             table.sort(counts)
-            rows[#rows+1]=string.format('{"fly":%d,"phase":%d,"grad":%d,"caster":%d,"sources":{%s},"speed":%.10g,"life":%d,"shots":"%s"}',
+            rows[#rows+1]=string.format('{"arc":%d,"damage":%.8g,"orbit":%d,"larpa":%d,"fly":%d,"phase":%d,"grad":%d,"caster":%d,"sources":{%s},"speed":%.10g,"life":%d,"shots":"%s"}',
+                (s.extra_entities:find('line_arc.xml',1,true) or s.extra_entities:find('horizontal_arc.xml',1,true)) and 1 or 0,
+                s.damage_projectile_add,s.extra_entities:find('true_orbit.xml',1,true) and 1 or 0,
+                s.extra_entities:find('orbit_larpa.xml',1,true) and 1 or 0,
                 fly,phase,grad,caster,table.concat(counts,','),s.speed_multiplier,s.lifetime_add,table.concat(row.projectiles,','))
         end
-        result[#result+1]=string.format('{"blocks":[%s],"blocked":%d,"mana":%d,"deck":%d,"implicit":%d,"empty":%d,"reset":%d,"half":%d,"skipped":%d}',
-            table.concat(rows,','),blocked,(budget or 100000)-mana,#deck,implicit,empty,refreshed,half,skipped or 0)
+        result[#result+1]=string.format('{"usesSpent":%d,"blocks":[%s],"blocked":%d,"mana":%d,"deck":%d,"implicit":%d,"empty":%d,"reset":%d,"half":%d,"skipped":%d}',
+            usesSpent,table.concat(rows,','),blocked,(budget or 100000)-mana,#deck,implicit,empty,refreshed,half,skipped or 0)
     end
     return '['..table.concat(result,',')..']'
 end

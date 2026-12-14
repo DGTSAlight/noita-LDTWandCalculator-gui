@@ -4,7 +4,7 @@ Two single-file HTML tools. No environment needed — double-click and run, work
 
 | Tool | Question it answers | Intended users |
 |---|---|---|
-| **Spell Collection Calculator** (v0.2.4) | I want to travel this far — **which spells am I missing?** | General players |
+| **Spell Collection Calculator** (v0.2.5) | I want to travel this far — **which spells am I missing?** | General players |
 | **Speed Warp Calculator** (v0.7) | I have these modifiers — **how far can I travel?** | LDT designers |
 
 > 🔗 **Try it online**: [Spell Collection Calculator](https://dgtsalight.github.io/noita-LDTWandCalculator-gui/) · [Speed Warp Calculator](https://dgtsalight.github.io/noita-calcu/)
@@ -13,7 +13,7 @@ Two single-file HTML tools. No environment needed — double-click and run, work
 
 ---
 
-## 1. Spell Collection Calculator (v0.2.4)
+## 1. Spell Collection Calculator (v0.2.5)
 
 Tick the spells you already own. The tool searches every viable warp build, ranks them by **collection difficulty**, and highlights what is still missing.
 
@@ -28,7 +28,10 @@ Tick the spells you already own. The tool searches every viable warp build, rank
 
 #### 🌌 Black-hole + lightning bolt page
 
-- 💫 **Dual carrier distance** — only the black hole gets the wand speed multiplier. The top 1,000 direct builds are ranked alongside matching templates. Seven builds from [UBK's article](https://www.bilibili.com/read/cv52488230/) and two derived patterns count shared cards by physical slot. Blood Magic costs health. The calculator also ranks variants that use a spent Healing Bolt in its slot. Healing Bolt retains its 20-use limit with Unlimited Spells. For these templates, any spare depleted projectile, static projectile, material or utility spell can fill that slot. Allow 100 or 200 extra mana per cast as shown. A Black Hole with Death Trigger can replace adjacent Add Expiration Trigger and Black Hole cards to save one slot.
+- 💫 **Dual carrier distance** — only the black hole gets the wand speed multiplier. The top 1,000 direct builds are ranked alongside matching templates. Seven builds from [UBK's article](https://www.bilibili.com/read/cv52488230/) and two derived patterns count shared cards by physical slot. Blood Magic costs health. A spent substitute requires 100 or 200 more mana per cast.
+- **Payload and trajectory** — The default uses a Swapper and Deer Decoy. Lightning Bolt always receives Linear Arc or Horizontal Path. Black Flash excludes the Inner Spell trigger. The orbiting Larpa payload uses Heavy Shot to cut the initial speed to 30%. It also adds damage.
+- **Alpha and Mu** — With the swap payload, Mu copies the modifiers on a Black Hole with Death Trigger. Alpha calls the trajectory modifier discarded before Lightning Bolt. The search allows up to two extra outer modifiers, each applied twice. Like Tau, Alpha and Mu can be farmed from the High Alchemist. They occupy wand slots and add no collection cost. Keep the slot order intact so Alpha targets the correct card.
+- **Charges** — Add Expiration Trigger uses a Black Hole charge. Switch to a Black Hole with Death Trigger to save one slot. A missing spent card is priced as Healing Bolt. Check that entry if you have another suitable depleted card.
 - 🪄 **Staff multiplier** — none 1.0 (26 slots) / Swift Wand 1.25 (19 slots) / Multishot Wand 1.5 (26 slots) / automatic selection. The card shows the matching staff icon.
 - 🚀 **Black hole must leave the loaded area** — it has to travel ≥ 2048 px or the lightning bolt hits a wall. Toggleable, on by default.
 - 📐 **Error range** — also shows the distance band caused by the black hole's ±7f lifetime.
@@ -48,7 +51,7 @@ Tick the spells you already own. The tool searches every viable warp build, rank
 - 🔗 **Copy chains** default to one chain. Multi-chain search adds two-chain candidates. A separate option, on by default, searches seven Fly Upwards patterns for 32, 33, 36, 37, 45, 46 and 61 copies. The last requires Wand Refresh, a first pass through If Every Other and health above 25%.
 - **Slot order** is available on all three tabs. Hover or tap an icon for its name. The standard, swift and multicast presets use 1/26, 1/19 and 26/26 starting draws/slots. The standard wand is a modeling assumption. Trigger blocks draw independently. Multicast cards count toward collection costs and slot limits.
 - **Repeated casts** can occur with a calibrated tentacle on a 26-draw wand. A second cast may skip cards if mana or uses run out. An optional Divide By 2 before Wand Refresh suppresses the repeat. Intentional doubling uses separate layouts. Lua replay checks casting. Landing positions still need in-game verification.
-- **Inventory** supports aliases. A checked spell with a blank quantity counts as one. Divide spells are exempt from the per-spell cap. Slimeball counts toward the default limit of four speed modifiers. Across the entire dual carrier wand, the default limit is six speed and lifetime cards combined. Shared cards count once and speed cards in the payload count toward both limits. Each listed requirement spell, Bloodlust and Kantele A has one guaranteed copy.
+- **Inventory** supports aliases. On page restoration and before solving, the calculator reads the visible form state without storing a separate copy across sessions. A checked spell with a blank quantity counts as one. Divide spells are exempt from the per-spell cap. Slimeball counts toward the default limit of four speed modifiers. Across the entire dual carrier wand, the default limit is six speed and lifetime cards combined. Shared cards count once and speed cards in the payload count toward both limits. Each listed requirement spell, Bloodlust and Kantele A has one guaranteed copy.
 - **Hell shop budget** covers missing cards assigned to Hell. The breakdown lists each spell, quantity and subtotal. Only the eastern gold deposit in each parallel world is counted, at an estimated 250,000 gold each. Subtract any funds you already have. Funding trips do not affect S.
 - 🏷️ **Multi-role spells** — Light Shot counts as both a speed and a damage modifier, Linear Arc / Horizontal Path as both calibrator and damage; ticking one ticks them all.
 - 🟥 **Gap highlight** — missing spells are red, labelled "missing 1 (have 0 / need 1)"; the long form appears once per card.
@@ -58,14 +61,14 @@ Tick the spells you already own. The tool searches every viable warp build, rank
 
 ### Usage
 
-1. [Try it online](https://dgtsalight.github.io/noita-LDTWandCalculator-gui/), or double-click `跃迁法术收集计算器GUI_v0.2.4.html`.
+1. [Try it online](https://dgtsalight.github.io/noita-LDTWandCalculator-gui/), or double-click `跃迁法术收集计算器GUI_v0.2.5.html`.
 2. Tick the spells you own on the left; an empty count means 1 (tap ☰ on narrow screens).
 3. Set the target distance, tolerance and per-spell cap.
 4. Click "开始计算". Results are sorted from easiest to hardest.
 
 ### File
 
-- `跃迁法术收集计算器GUI_v0.2.4.html` — the whole tool in one file (~249 KiB), works offline.
+- `跃迁法术收集计算器GUI_v0.2.5.html` — the whole tool in one file (~259 KiB), works offline.
 
 ---
 
@@ -156,8 +159,8 @@ The main content of this project was **generated with the assistance of an AI la
 | Section | Content |
 |---|---|
 | `<style>` | Theme variables, layout, decoration layer |
-| `window.SPELL_DATA` | Weights, aliases and roles for 58 spells (inlined JSON) |
-| `window.ICON_DATA` | 58 spell icons + 2 staff icons as base64 |
+| `window.SPELL_DATA` | Weights, aliases and roles for 60 spells (inlined JSON) |
+| `window.ICON_DATA` | 60 spell icons + 2 staff icons as base64 |
 | `window.LDT` | Algorithm engine (UMD, extractable) |
 | Trailing IIFE | UI logic (panel, parameters, rendering, self-test) |
 

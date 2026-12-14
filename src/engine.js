@@ -139,7 +139,7 @@
       IF_HP: '条件-血量',
       IF_HALF: '条件-间隔',
       IF_END: '条件-结束',
-      GAMMA: '伽马'
+      ALPHA: '阿尔法（A）', MU: '缪（M）', GAMMA: '伽马'
     },
     // 「我的法术」栏里显示的速度乘数 / 时间修正（其余位置不显示）
     SPEED_MULT: {
@@ -1431,6 +1431,76 @@
              total <= (opt.maxCorrections == null ? 6 : opt.maxCorrections);
     }
 
+    // MU reads all modifier cards in deck order. Extra outer cards are then drawn
+    // once more. ALPHA must see the arc first in discarded, before LIGHTNING.
+    function addShared(best, opt, bhMin, inner, arc) {
+      var mods = SPEED.concat(TIME), owned = opt.owned || {}, guar = opt.guaranteed || {};
+      var pay = ['BURST_2','ALPHA','EXPLODING_DEER','SWAPPER_PROJECTILE'];
+      var staffs = Array.from(new Set(opt.staffs || [1,1.25,1.5])).map(Tentacle.staffOf);
+      var extra = [], counts = new Array(mods.length).fill(0);
+      var target = opt.distance, tol = opt.tolerance || 0;
+      inner.forEach(function (b) {
+        if (b.slime || !b.corr || b.d + bhMin > target + tol) return;
+        if (opt.maxPerSpell && b.cnt.some(function (n) { return n > opt.maxPerSpell; })) return;
+        function tryOuter(start, extraSpeed, extraTime, extraGrad) {
+          var T = CARRIERS.bh.baseT + b.T - 1 - b.cnt[6] + 2*extraTime;
+          var grad = b.nGrad + 2*extraGrad;
+          if (T > 0) staffs.forEach(function (staff) {
+            if (!staff || (staff.draw === 1 && opt.maxPerSpell === 1)) return;
+            var v = staff.mult;
+            // Do not reorder multipliers across the speed cap.
+            for (var j = 0; j < extraSpeed; j++) v = clampStep(v, mods[extra[j]].v);
+            for (var k = 0; k < SPEED.length; k++) {
+              for (var n = 0; n < b.cnt[k]; n++) v = clampStep(v, SPEED[k].v);
+            }
+            for (j = 0; j < extraSpeed; j++) v = clampStep(v, mods[extra[j]].v);
+            var car = CARRIERS.bh, speed = car.v0*v, d = dist(car,speed,grad,T);
+            var error = Math.abs(d+b.d-target);
+            if (d < bhMin || error > tol) return;
+            var mult = staff.draw > 1;
+            var outer = [mult ? 'IF_HALF' : 'BURST_2','MU'].concat(
+              extra.map(function (i) { return mods[i].id; }), 'BLACK_HOLE_DEATH_TRIGGER');
+            var ltOrder = [];
+            mods.forEach(function (m,i) {
+              for (var n = 0; n < b.cnt[i]; n++) ltOrder.push(m.id);
+            });
+            ltOrder.push('ADD_DEATH_TRIGGER',arc,'LIGHTNING');
+            var tail = mult ? ['IF_END','RESET'] : ['RESET'];
+            var order = outer.concat(ltOrder,pay,tail), need = countsOf(order);
+            if (order.length > staff.cap || overMaxPerSpell(need,opt.maxPerSpell)) return;
+            var a = {carrier:car,staff:staff.mult,T:T,nGrad:grad,alpha:v,v0eff:speed,d:d,
+              cnt:b.cnt.map(function (n,i) { return n+2*counts[i]; }),
+              dLo:dist(car,speed,grad,T-car.tvar),dHi:dist(car,speed,grad,T+car.tvar)};
+            best.push({share:true,bh:a,lt:b,dist:d+b.d,error:error,owned:owned,guar:guar,need:need,
+              zones:[Zone.make('bh','黑洞与复用',countsOf(outer),{note:'M 复制全部修正。' +
+                (extra.length ? 'M 与定时黑洞之间的修正生效两次。' : '')}),
+                Zone.make('lt','闪电弹修正',countsOf(ltOrder),{note:'追加失效与闪电弹之间只放轨迹修正，供 A 调用。'}),
+                Zone.make('payload','交换鹿',countsOf(pay),{note:'A 提供伤害修正。A、M 与陶同源，均按常备计。'}),
+                Zone.make('guard','结束预载',countsOf(tail))],
+              layout:{order:order,guard:mult,note:'必须用定时黑洞。不要在前面加入其他追加触发或会提前弃牌的法术。'}});
+          });
+          // Search the shared family plus up to two physical outer-only modifiers.
+          if (extra.length === 2) return;
+          for (var i=start; i<mods.length; i++) {
+            if (opt.maxPerSpell && counts[i]+b.cnt[i] >= opt.maxPerSpell) continue;
+            var ns = extraSpeed + Number(i<SPEED.length);
+            if (!fitsCorrections(opt,b.speedCards+ns,b.corr+extra.length+1)) continue;
+            extra.push(i); counts[i]++;
+            tryOuter(i,ns,extraTime+(mods[i].delta||0),extraGrad+Number(!!mods[i].grad));
+            counts[i]--; extra.pop();
+          }
+        }
+        tryOuter(0,0,0,0);
+      });
+    }
+
+    function blackFlashPayload(payload) {
+      if (payload.includes('TRUE_ORBIT')) {
+        return ['TRUE_ORBIT','ORBIT_LARPA','HEAVY_SHOT','TELEPORT_PROJECTILE_CLOSER'];
+      }
+      return payloadOrder(payload);
+    }
+
     function addTemplates(best, opt, bhMin, payload) {
       if (!opt.classic || !payload.length) return;
       templates.forEach(function (row) {
@@ -1441,7 +1511,7 @@
         if (error > (opt.tolerance||0) || a.d < bhMin ||
             (opt.limitLtSag !== false && b.T-b.carrier.baseT > CFG.LT_MAX_TIME_UP)) return;
         var swap = payload.includes('SWAPPER_PROJECTILE');
-        var pay = swap ? row[4].split(' ') : payloadOrder(payload);
+        var pay = swap ? row[4].split(' ') : blackFlashPayload(payload);
         var pattern = row[2];
         if (row[0].startsWith('衍生')) {
           pattern = pattern.replace('LINE_ARC', Zone.pickAlt(CFG.ARCS,opt.owned||{},opt.guaranteed||{}));
@@ -1455,8 +1525,8 @@
           if (!fitsCorrections(opt, corrections.speed, corrections.total)) return;
           if (order.length > staff.cap || overMaxPerSpell(need,opt.maxPerSpell)) return;
           best.push({classic:row[0],bh:a,lt:b,dist:distance,error:error,owned:opt.owned||{},guar:opt.guaranteed||{},
-            need:need, zones:[Zone.make('template','模板实卡',items,{note:'黑洞与闪电弹共用修正。按实际槽位收集。'}),
-              Zone.make('payload','载荷',countsOf(pay),{note:swap?'按模板使用嗜血和鹿诱饵。':'按所选载荷改排。'})],
+            need:need, zones:[Zone.make('template','模板实卡',items),
+              Zone.make('payload','载荷',countsOf(pay))],
             layout:{order:order,exhausted:exhausted,spentManaDelta:row[5],guard:true,note:'黑洞寿命波动下，模型总距离约 ' +
               Math.round(a.dLo+b.d) + '–' + Math.round(a.dHi+b.d) + ' px。'}});
         }
@@ -1467,7 +1537,7 @@
 
     /**
      * 黑闪页求解：黑洞 + 闪电弹 双载体，距离之和逼近目标
-     *   两者都必须搭配「追加失效触发」才能作为载体 / 释放载荷。
+     *   闪电弹必须带轨迹约束，黑洞也可使用原生失效触发。
      */
     function solve(opt) {
       opt = opt || {};
@@ -1475,7 +1545,11 @@
       var tol = opt.tolerance || 0;
       var owned = opt.owned || {};
       var guar = opt.guaranteed || {};
-      var payload = opt.payload || [];
+      var payload = opt.payload || CFG.PAYLOADS.swap.concat('BLOODLUST');
+      if (payload.includes('CASTER_CAST') ||
+          (payload.includes('TELEPORT_PROJECTILE_CLOSER') && !payload.includes('TRUE_ORBIT'))) return [];
+      if (payload.includes('SWAPPER_PROJECTILE') && !payload.some(function (id) { return CFG.DAMAGE_MODS.includes(id); }))
+        payload = payload.concat('BLOODLUST');
       var bhMin = opt.bhMinDist != null ? opt.bhMinDist : CFG.BH_MIN_DIST;
       var bh = opt.classic === 'only' ? [] : enumCarrier(CARRIERS.bh, opt);
       var lt = enumCarrier(CARRIERS.lt, opt);
@@ -1489,7 +1563,9 @@
       var nativeHole = opt.maxPerSpell === 1 || !!owned.BLACK_HOLE_DEATH_TRIGGER;
       if (nativeHole) Zone.add(fixed, 'BLACK_HOLE_DEATH_TRIGGER');
       else { Zone.add(fixed, 'BLACK_HOLE'); Zone.add(fixed, CFG.CARRIER_TRIGGER); }
-      var payOrder = payloadOrder(payload);
+      var payOrder = blackFlashPayload(payload);
+      var arc = Zone.pickAlt(CFG.ARCS.filter(function (id) { return !payOrder.includes(id); }), owned, guar);
+      Zone.add(fixed, arc);
       payOrder.forEach(function (id) { Zone.add(fixed, id, 1); });
       var fixedCorr = correctionCounts(fixed), fixedSlots = Zone.slots(fixed);
       if (overMaxPerSpell(fixed, opt.maxPerSpell)) bh = [];
@@ -1555,6 +1631,9 @@
       }
       flush();
       addTemplates(best, opt, bhMin, payload);
+      if (opt.share && opt.classic !== 'only' && payload.includes('SWAPPER_PROJECTILE')) {
+        addShared(best, opt, bhMin, lt, arc);
+      }
       function carrierOrder(x) {
         var ids = [];
         if (x.slime) {
@@ -1565,6 +1644,7 @@
           for (var j = 0; j < x.cnt[i]; j++) ids.push(f.id);
         });
         if (nativeHole && x.carrier.key === 'bh') return ids.concat('BLACK_HOLE_DEATH_TRIGGER');
+        if (x.carrier.key === 'lt') return ids.concat(CFG.CARRIER_TRIGGER, arc, x.carrier.id);
         return ids.concat(CFG.CARRIER_TRIGGER, x.carrier.id);
       }
       best.forEach(function (s) {
@@ -1579,14 +1659,14 @@
         s.slots = Zone.slots(s.need);
         s.staffCap = s.staff ? s.staff.cap : 26;
         s.overCapacity = s.slots > s.staffCap;
-        if (s.classic) return;
+        if (s.classic || s.share) return;
         var outer = carrierOrder(s.bh), inner = carrierOrder(s.lt);
         s.layout = {order:outer.concat(inner, payOrder)};
         s.zones = [
           Zone.make('bh', '必需 · 黑洞修正', countsOf(outer),
             { note: bhMin ? '黑洞先把载荷送出加载区（≥ ' + bhMin + ' px）' : '' }),
           Zone.make('lt', '必需 · 闪电弹修正', countsOf(inner),
-            { note: '闪电弹在触发块内飞行，不受法杖速度倍率影响。' })
+            { note: '用线性弧或水平轨迹抑制闪电弹下垂。内层不受杖速影响。' })
         ];
         if (payload.length) {
           var pItems = countsOf(payOrder);
@@ -1701,7 +1781,7 @@
       CASTER_CAST: 6, SWAPPER_PROJECTILE: 0, EXPLODING_DEER: 0, DAMAGE: 2, LINE_ARC: 2, NOLLA: 2,
       RESET: 6, ADD_TRIGGER: 5, ADD_TIMER: 5, ADD_DEATH_TRIGGER: 5, DELAYED_SPELL: 1, IF_HP: 5,
       TAU: 5, DIVIDE_2: 5, DIVIDE_3: 5, DIVIDE_4: 5, DIVIDE_10: 5, SLIMEBALL: 0,
-      GAMMA: 5, MEGALASER: 0, QUANTUM_SPLIT: 2, X_RAY: 6, IF_HALF: 5, IF_END: 5,
+      ALPHA: 5, MU: 5, GAMMA: 5, MEGALASER: 0, QUANTUM_SPLIT: 2, X_RAY: 6, IF_HALF: 5, IF_END: 5,
       TRUE_ORBIT: 2, ORBIT_LARPA: 2, HORIZONTAL_ARC: 2
     };
 

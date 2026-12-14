@@ -114,7 +114,7 @@
     row.appendChild(img);
 
     row.appendChild(el('span', 'nm', s.id === 'HEAL_BULLET' ? '治疗魔弹（0 次占位）' : dispName(s.id)));
-    if (s.id === 'HEAL_BULLET') row.title = '治疗魔弹的 20 次用完后可占位。已有其他合适的 0 次法术也可勾选，勿与载体重复计数。';
+    if (s.id === 'HEAL_BULLET') row.title = '未勾选时按治疗魔弹估算收集难度。已有其他合适的 0 次法术也可勾选，勿与载体重复计数。';
     // 只在「我的法术」栏显示速度乘数 / 时间修正
     var mult = LDT.CFG.SPEED_MULT[s.id];
     var delta = LDT.CFG.TIME_DELTA[s.id];
@@ -131,22 +131,20 @@
 
     var num = el('input');
     num.type = 'number';
+    num.name = 'count-' + s.id + '-' + role;
     num.min = '1';
     num.inputMode = 'numeric';
     num.title = '已有数量（留空按 1）';
     num.addEventListener('click', function (e) { e.stopPropagation(); });
     num.addEventListener('input', function () {
-      quantities[s.id] = num.value;
-      if (owned[s.id]) owned[s.id] = Math.max(1, Math.floor(+num.value || 1));
-      refreshAll(s.id);
+      syncInventory();
     });
 
     var chk = el('input');
     chk.type = 'checkbox';
+    chk.name = 'owned-' + s.id + '-' + role;
     chk.addEventListener('change', function () {
-      if (chk.checked) owned[s.id] = Math.max(1, Math.floor(+num.value || 1));
-      else delete owned[s.id];
-      refreshAll(s.id);
+      syncInventory();
     });
 
     row.appendChild(num);
@@ -166,11 +164,34 @@
     var on = !!owned[id];
     row.classList.toggle('on', on);
     if (row._chk) row._chk.checked = on;
-    if (row._num && row._num !== document.activeElement) row._num.value = quantities[id] || '';
+    if (row._num && row._num.value !== (quantities[id] || '')) row._num.value = quantities[id] || '';
   }
 
   /* ------------------------------------------------------------ 参数 */
+  // History restoration can change fields without firing input/change, even after pageshow.
+  // If only one copy of a multi-role field changed, use that copy and mirror it.
+  function syncInventory() {
+    var changed = false;
+    Object.keys(rowsById).forEach(function (id) {
+      var rows = rowsById[id], prev = quantities[id] || '';
+      var toggled = rows.find(function (r) { return r._chk.checked !== !!owned[id]; });
+      var edited = rows.find(function (r) { return r._num.value !== prev; });
+      if (!toggled && !edited) return;
+      var on = (toggled || rows[0])._chk.checked;
+      var value = edited ? edited._num.value : prev;
+      quantities[id] = value;
+      if (on) owned[id] = Math.max(1, Math.floor(+value || 1));
+      else delete owned[id];
+      refreshAll(id);
+      changed = true;
+    });
+    return changed;
+  }
+
   function readOpts() {
+    syncInventory();
+    LDT.CFG.setMode($('#playerMode').value);
+    syncCalib();
     LDT.Weights.build(SPELLS, { scheme: 'pct' });
 
     var D = targetDistance();
@@ -205,7 +226,9 @@
       common.maxCorrections = Math.max(0, +$('#bfMaxCorr').value || 0);
       common.maxSpeedMods = Math.max(0, +$('#bfMaxSpeed').value || 0);
       common.staffs = staffMultsOf('#bfStaff');
-      common.payload = payloadOf('#bfPayload');
+      common.payload = $('#bfPayload').value === 'orbit' ? LDT.CFG.PAYLOADS.orbit.slice()
+        : LDT.CFG.PAYLOADS.swap.concat([pickDamageMod()]);
+      common.share = $('#bfShare').checked && !$('#bfShare').disabled;
       common.bhMinDist = $('#bfBhFar').checked ? LDT.CFG.BH_MIN_DIST : 0;
       common.limitLtSag = $('#bfLimitSag').checked;
       common.limit = 1000;
@@ -298,8 +321,9 @@
       gold.onclick = function () { showBudget(bill); };
       head.appendChild(gold);
     }
+    if (sol.share) head.appendChild(badge('A + M 复用', 'gold'));
     if (sol.classic) head.appendChild(badge(sol.classic, 'gold'));
-    if (sol.layout.exhausted) head.appendChild(badge('0 次治疗魔弹替代血魔法', 'warn'));
+    if (sol.layout.exhausted) head.appendChild(badge('0 次占位 · 多耗 ' + sol.layout.spentManaDelta + ' 法力', 'warn'));
     if (sol.bh) head.appendChild(badge('修正 ' + sol.corrections.total + ' 张，含速度 ' + sol.corrections.speed + ' 张', ''));
     head.appendChild(metric('缺失', sol.score.kinds + ' 种 / ' + sol.score.pieces + ' 个', ''));
     head.appendChild(metric('槽位', sol.slots + ' / ' + (sol.staffCap || 26) + ' 格', ''));
@@ -345,12 +369,15 @@
       card.appendChild(row);
     });
     if (sol.layout.order.some(function (id, i, a) { return id === 'BLACK_HOLE' && a[i-1] === 'ADD_DEATH_TRIGGER'; })) {
-      card.appendChild(el('div', 'chain-note', '「追加失效触发 → 黑洞」可直接换成一张「定时黑洞」（失效触发黑洞），节省 1 格。'));
+      card.appendChild(el('div', 'chain-note', '追加失效触发会消耗黑洞次数，建议尽快换成定时黑洞，省 1 格。'));
     }
     if (sol.layout.exhausted || sol.need.BLOOD_MAGIC) {
       card.appendChild(el('div', 'chain-note', sol.layout.exhausted
-        ? '治疗魔弹须用完 20 次，「无限法术」不会取消次数限制。已有其他 0 次投射物、静态投射物、材料或功能法术，也可勾选「治疗魔弹（0 次占位）」。仍占 1 格，每轮多耗 ' + sol.layout.spentManaDelta + ' 法力。'
-        : '血魔法可换成已耗尽的治疗魔弹、黑洞或活力之环。请保留这一格，每轮多耗 ' + sol.layout.spentManaDelta + ' 法力。'));
+        ? '治疗魔弹次数需全部用完。建议用血魔法代替 0 次治疗魔弹。已有其他 0 次投射物、静态投射物或材料，也可勾选「0 次占位」。'
+        : '血魔法可用 0 次治疗魔弹替代，仍占 1 格，每轮多耗 ' + sol.layout.spentManaDelta + ' 法力。'));
+    }
+    if (sol.bh && sol.need.TRUE_ORBIT) {
+      card.appendChild(el('div', 'chain-note', '沉重一击将抓取初速降至 30%，也会增加伤害。'));
     }
     appendSlotOrder(card, sol);
     return card;
@@ -662,6 +689,10 @@
       if (state.page === 'tentacle') ok('触手页：相位在速度修正里（不在复制链）', !inCopy);
 
       if (state.page === 'blackflash') {
+        ok('闪电弹含轨迹约束，抓取载荷有减速', s.every(function (x) {
+          return (x.need.LINE_ARC || x.need.HORIZONTAL_ARC) && !x.need.CASTER_CAST &&
+            (!x.need.TRUE_ORBIT || x.need.HEAVY_SHOT);
+        }));
         ok('黑洞与闪电弹均有失效触发', s.every(function (x) {
           return (x.need.ADD_DEATH_TRIGGER || 0) >= (x.need.BLACK_HOLE_DEATH_TRIGGER ? 1 : 2);
         }));
@@ -720,6 +751,13 @@
     $('#resultStat').textContent = '尚未计算';
     $('#selftestOut').textContent = '';   // 切页重置自检输出
     renderResults();
+  }
+
+  function syncCalib() {
+    var on = $('#ttCalibrator').checked;
+    $('#ttTemplates').disabled = !on || $('#ttWrap').checked || $('#ttPayload').value !== 'grab';
+    $('#ttStaffLabel').textContent = on ? '法杖' : '法杖速度倍率与初抽';
+    $('#bfShare').disabled = $('#bfPayload').value === 'orbit' || $('#bfClassic').value === 'only';
   }
 
   function init() {
@@ -809,16 +847,28 @@
         field.add(new Option(s.label + '（初抽 ' + s.draw + '，' + s.cap + ' 格）', String(s.mult)));
       });
     });
-    function syncCalib() {
-      var on = $('#ttCalibrator').checked;
-      $('#ttTemplates').disabled = !on || $('#ttWrap').checked || $('#ttPayload').value !== 'grab';
-      $('#ttStaffLabel').textContent = on ? '法杖' : '法杖速度倍率与初抽';
+    $('#bfPayload').addEventListener('change', syncCalib);
+    $('#bfClassic').addEventListener('change', syncCalib);
+    function restoreControls() {
+      syncCalib();
+      $('#customDistWrap').hidden = $('#targetDist').value !== 'custom';
+      state.pageSize = +$('#pageSize').value;
+      tolMode = $('#tolMode').value;
+      var changed = syncInventory();
+      if (state.sols.length && (changed || LDT.CFG.MODE !== $('#playerMode').value)) solve();
+      else LDT.CFG.setMode($('#playerMode').value);
     }
+    function afterRestore() { setTimeout(restoreControls, 0); }
+    window.addEventListener('pageshow', afterRestore);
+    window.addEventListener('popstate', afterRestore);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) afterRestore();
+    });
     $('#ttCalibrator').addEventListener('change', syncCalib);
     $('#ttStaff').addEventListener('change', syncCalib);
     $('#ttWrap').addEventListener('change', syncCalib);
     $('#ttPayload').addEventListener('change', syncCalib);
-    syncCalib();
+    restoreControls();
 
     updateCredit(state.page);
     renderResults();
